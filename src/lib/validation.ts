@@ -45,9 +45,12 @@ export function runChecks(cfg = factoryConfig): Check[] {
     { label: 'Rolikli darvozalar', ok: rollerDoors(cfg).length === 3, detail: `${rollerDoors(cfg).length} ta, har biri ${cfg.rollerDoors.width} × ${cfg.rollerDoors.height} m` },
     { label: 'Quyosh panellari', ok: cfg.solar.segments.length > 0, detail: `faqat ishlab chiqarish zonasi tomining ${cfg.solar.side === 'east' ? 'chap' : 'o‘ng'} yarmida` },
     {
-      label: 'Qo‘shni binolar alohida',
-      ok: cfg.neighborBuildings.every((b) => !overlap(b.rect, building) && !overlap(b.rect, sr)),
-      detail: 'masterplandagi 2 ta bino: 1-bino — restoran, 2-bino — nomsiz (tomi yopiq)',
+      label: 'Restoran, bo‘sh maydon va istek fabrikasi',
+      ok:
+        cfg.neighborBuildings.every((b) => !overlap(b.rect, building) && !overlap(b.rect, sr) && !overlap(b.rect, cfg.istekFactory.rect) && !overlap(b.rect, cfg.restaurantLot)) &&
+        !overlap(cfg.istekFactory.rect, building) &&
+        cfg.neighborBuildings[0].rect.x0 - building.x1 >= cfg.neighborBuildings[0].rect.x1 - cfg.neighborBuildings[0].rect.x0,
+      detail: 'restoran zavoddan bitta restoran sig‘adigan bo‘sh maydon bilan ajratilgan; ortida — istek rom fabrikasi',
     },
     { label: 'OTK/GPO zonasi', ok: qcLeft, detail: 'liniyaning chap (qaytish) tarmog‘ida, alohida to‘siq bilan ajratilgan' },
     { label: 'Uskunalar ishlab chiqarish zonasida', ok: stationsInProd, detail: `${L.stations.length} ta stansiya, ${L.conveyors.length} ta konveyer bo‘lagi` },

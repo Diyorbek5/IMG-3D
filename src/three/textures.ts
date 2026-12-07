@@ -247,6 +247,33 @@ export const grassColor = () =>
     return toTexture(c, 8, 8, true);
   });
 
+/**
+ * Katta masshtabli maysa o‘zgaruvchanligi (≈160 m takrorlanadi): quruq sarg‘ish dog‘lar, to‘qroq nam joylar.
+ * Qiymatlar o‘rtacha ≈0.62 atrofida — sheyderda 1.6 ga ko‘paytiriladi.
+ */
+export const grassMacro = () =>
+  cached('grassMacro', () => {
+    const w = 256;
+    const h = 256;
+    const n = fbm(w, h, 64, 4, 77);
+    const d = fbm(w, h, 32, 3, 91);
+    const c = colorFromNoise(n, w, h, (v, x, y) => {
+      const dry = Math.max(0, d[y * w + x] - 0.55) * 2.2;
+      const k = 0.52 + v * 0.24;
+      return [(k + dry * 0.16) * 255, (k + dry * 0.07) * 255, (k - dry * 0.1) * 255];
+    });
+    return toTexture(c, 1, 1, true);
+  });
+
+/** Daraxt toji uchun barg normal xaritasi (tojning silliq yuzasini buzadi) */
+export const foliageNormal = () =>
+  cached('foliageNormal', () => {
+    const w = 256;
+    const h = 256;
+    const n = fbm(w, h, 6, 3, 57);
+    return toTexture(heightToNormal(n, w, h, 6), 0.25, 0.25, false);
+  });
+
 export const floorColor = () =>
   cached('floorColor', () => {
     const w = 512;

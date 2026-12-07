@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { istekLayout } from '../../lib/siteLayout';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { factoryConfig } from '../../config/factoryConfig';
@@ -61,6 +62,11 @@ function occluderBoxes(): { box: THREE.Box3; roofed: boolean }[] {
   for (const w of factoryConfig.neighborBuildings) {
     // qo‘shni binolarning tomi doimo yopiq (restoran tomi "Tomlar" qatlami bilan yashiriladi)
     out.push({ box: new THREE.Box3(new THREE.Vector3(w.rect.x0, 0, w.rect.z0), new THREE.Vector3(w.rect.x1, w.height, w.rect.z1)), roofed: w.id === RESTAURANT_ID });
+  }
+  {
+    const I = istekLayout();
+    out.push({ box: new THREE.Box3(new THREE.Vector3(I.office.x0, 0, I.office.z0), new THREE.Vector3(I.office.x1, I.officeHeight, I.office.z1)), roofed: false });
+    out.push({ box: new THREE.Box3(new THREE.Vector3(I.hall.x0, 0, I.hall.z0), new THREE.Vector3(I.hall.x1, I.hallHeight, I.hall.z1)), roofed: false });
   }
   return out;
 }

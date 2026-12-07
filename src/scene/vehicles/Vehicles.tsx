@@ -7,6 +7,7 @@ import { logoTexture } from '../../three/textures';
 import { simClock, useStore, vehicleState } from '../../state/store';
 import { Built } from '../common/Built';
 import { addAFrame, addCrate } from '../building/FrontBlockInterior';
+import { carGeometries, carMaterials, carPaint } from '../../three/carGeometry';
 
 /* ------------------------------------------------------------------ */
 /* Geometriyalar (lokal: oldinga +x, pose nuqtasi — egar qurilma)       */
@@ -20,7 +21,7 @@ function wheelsAt(b: GeoBuilder, xs: number[], halfTrack: number, r: number, wid
     }
 }
 
-function buildTractor(color: 'paintBlue' | 'paintWhite') {
+export function buildTractor(color: 'paintBlue' | 'paintWhite') {
   const b = new GeoBuilder();
   // shassi
   b.box('paintDark', [1.3, 0.85, 0], [5.0, 0.35, 1.1]);
@@ -44,7 +45,7 @@ function buildTractor(color: 'paintBlue' | 'paintWhite') {
   return b;
 }
 
-function buildTractorWheels() {
+export function buildTractorWheels() {
   const b = new GeoBuilder();
   wheelsAt(b, [3.3, 0.6, -0.4], 0.95, 0.5);
   return b;
@@ -53,7 +54,7 @@ function buildTractorWheels() {
 /** Egar qurilmasidan tirkama orqa bamperigacha masofa, m */
 const TRAILER_REAR = 13;
 
-function buildTrailer(kind: 'flat' | 'box') {
+export function buildTrailer(kind: 'flat' | 'box') {
   const b = new GeoBuilder();
   const len = 13.6;
   const x0 = 0.6;
@@ -75,7 +76,7 @@ function buildTrailer(kind: 'flat' | 'box') {
   return b;
 }
 
-function buildTrailerWheels() {
+export function buildTrailerWheels() {
   const b = new GeoBuilder();
   wheelsAt(b, [-9.5, -10.8, -12.1], 0.95, 0.48);
   return b;
@@ -158,33 +159,27 @@ function LogoDecal({ position, rotationY }: { position: [number, number, number]
 
 function RoadCar({ v }: { v: VehicleDef }) {
   const root = useRef<THREE.Group>(null);
-  const parts = useMemo(() => {
-    const b = new GeoBuilder();
-    b.box('paintDark', [0, 0.35, 0], [4.4, 0.3, 1.7]);
-    b.box('glassDark', [-0.2, 1.2, 0], [2.2, 0.55, 1.55]);
-    wheelsAt(b, [1.35, -1.35], 0.72, 0.32, 0.2);
-    return b.build();
-  }, []);
-  const bodyMat = useMemo(() => new THREE.MeshStandardMaterial({ color: v.color ?? '#cccccc', metalness: 0.6, roughness: 0.32 }), [v.color]);
-  const bodyGeo = useMemo(() => new THREE.BoxGeometry(4.4, 0.65, 1.78), []);
-  useEffect(
-    () => () => {
-      bodyMat.dispose();
-      bodyGeo.dispose();
-    },
-    [bodyMat, bodyGeo],
-  );
+  // har xil kuzov turlari (sedan / krossover) — id bo‘yicha barqaror tanlov
+  const variant = useMemo(() => ([...v.id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 3 === 0 ? 'suv' : 'sedan') as 'sedan' | 'suv', [v.id]);
+  const geo = carGeometries(variant);
+  const cm = carMaterials();
+  const paint = useMemo(() => carPaint(v.color ?? '#cccccc'), [v.color]);
+  useEffect(() => () => paint.dispose(), [paint]);
   useFrame(() => {
     const s = sampleVehicle(v, simClock.t);
     if (!root.current) return;
     root.current.visible = s.visible;
-    root.current.position.set(s.x, 0.03, s.z);
+    root.current.position.set(s.x, 0.04, s.z);
     root.current.rotation.y = -s.heading;
   });
   return (
     <group ref={root}>
-      <mesh geometry={bodyGeo} material={bodyMat} position={[0, 0.75, 0]} castShadow />
-      <Built parts={parts} />
+      <mesh geometry={geo.body} material={paint} castShadow receiveShadow />
+      <mesh geometry={geo.glass} material={cm.glass} castShadow />
+      <mesh geometry={geo.trim} material={cm.trim} castShadow />
+      <mesh geometry={geo.rims} material={cm.rims} />
+      <mesh geometry={geo.head} material={cm.head} />
+      <mesh geometry={geo.tail} material={cm.tail} />
     </group>
   );
 }

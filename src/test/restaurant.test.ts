@@ -1,10 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { factoryConfig } from '../config/factoryConfig';
+import { factoryConfig, type Rect } from '../config/factoryConfig';
+import { restaurantLotStalls } from '../lib/siteLayout';
 import { getEntities } from '../lib/entities';
 import { restaurantLayout, RESTAURANT_ID } from '../lib/restaurant';
 import { buildRestaurant } from '../scene/restaurant/restaurantBuilders';
 
 const R = restaurantLayout();
+
+describe('hudud rejasi: bo‘sh maydon, restoran va istek fabrikasi', () => {
+  const W2 = factoryConfig.building.width / 2;
+  const lot = factoryConfig.restaurantLot;
+  const ist = factoryConfig.istekFactory.rect;
+  const overlap = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
+
+  it('zavod bilan restoran orasida yana bitta restoran sig‘adigan bo‘sh joy bor', () => {
+    expect(R.rect.x0 - W2).toBeGreaterThanOrEqual(R.W);
+    expect(lot.x0).toBeGreaterThanOrEqual(W2);
+    expect(lot.x1).toBeLessThanOrEqual(R.rect.x0);
+    expect(lot.x1 - lot.x0).toBeGreaterThanOrEqual(R.W);
+    expect(lot.z1 - lot.z0).toBeGreaterThanOrEqual(R.D);
+  });
+
+  it('bo‘sh maydonda bino yo‘q; turargoh joylari maydon ichida', () => {
+    for (const nb of factoryConfig.neighborBuildings) expect(overlap(nb.rect, lot)).toBe(false);
+    expect(overlap(ist, lot)).toBe(false);
+    for (const s of restaurantLotStalls()) expect(s.x > lot.x0 && s.x < lot.x1 && s.z > lot.z0 && s.z < lot.z1).toBe(true);
+  });
+
+  it('istek fabrikasi — restoran va bo‘sh maydon ortida, uzun, zavodga tegmaydi', () => {
+    expect(ist.z0).toBeGreaterThan(Math.max(R.rect.z1, lot.z1));
+    expect(ist.x0).toBeLessThanOrEqual(lot.x0 + 5);
+    expect(ist.x1).toBeGreaterThanOrEqual(R.rect.x1);
+    expect(ist.x1 - ist.x0).toBeGreaterThan(2 * (ist.z1 - ist.z0));
+    expect(ist.x0).toBeGreaterThan(W2);
+    const ids = new Set(getEntities().map((e) => e.id));
+    expect(ids.has(factoryConfig.istekFactory.id)).toBe(true);
+    expect(ids.has('restaurant-lot')).toBe(true);
+  });
+});
 
 describe('restoran (zavod yonidagi bino)', () => {
   it('masterplandagi to‘rtburchak bino o‘rnida, zavodga tegmaydi, 2 qavat', () => {

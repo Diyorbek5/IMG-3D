@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { istekLayout } from '../../lib/siteLayout';
 import { Grid, Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -89,6 +90,10 @@ export function ZoneLabels() {
     {
       const R = restaurantLayout();
       out.push({ id: RESTAURANT_ID, text: 'Restoran', pos: [R.X(R.W / 2), R.PAV_EAVE + 4.2, R.Z(R.D / 2)], kind: 'major' });
+      const I = istekLayout();
+      out.push({ id: I.id, text: 'istek — rom fabrikasi', pos: [(I.rect.x0 + I.rect.x1) / 2, I.officeHeight + 3, (I.rect.z0 + I.rect.z1) / 2], kind: 'major' });
+      const lot = c.restaurantLot;
+      out.push({ id: 'restaurant-lot', text: 'Bo‘sh maydon (turargoh)', pos: [(lot.x0 + lot.x1) / 2, 2, (lot.z0 + lot.z1) / 2], kind: 'minor' });
     }
     for (const m of c.rearRooms) {
       const r = segs[segs.length - 1];

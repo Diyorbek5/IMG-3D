@@ -72,6 +72,7 @@ export type MatKey =
   | 'markingYellow'
   | 'markingGreen'
   | 'markingRed'
+  | 'markingBlue'
   | 'curb'
   | 'treeCrown'
   | 'treeTrunk'

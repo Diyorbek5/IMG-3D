@@ -4,6 +4,7 @@ import { useThree } from '@react-three/fiber';
 import { Environment, Lightformer, Sky, Stars } from '@react-three/drei';
 import { applyLightingMode, setGlassMode, type LightingMode } from '../three/materials';
 import { useStore, type Quality } from '../state/store';
+import { factoryConfig } from '../config/factoryConfig';
 
 interface Preset {
   /** quyosh yo‘nalishi (birlik vektor, quyosh tomonga) */
@@ -80,7 +81,10 @@ export const LIGHTING: Record<LightingMode, Preset> = {
 
 const SHADOW_SIZE: Record<Quality, number> = { high: 4096, medium: 2048, low: 1024 };
 /** Soya kamerasi qamrovi markazi (asosiy bino va omborlar) */
-const SHADOW_CENTER = new THREE.Vector3(55, 0, 40);
+const SHADOW_CENTER = new THREE.Vector3(55, 0, 45);
+const REST = factoryConfig.neighborBuildings[0].rect;
+const REST_CX = (REST.x0 + REST.x1) / 2;
+const IST = factoryConfig.istekFactory.rect;
 
 /** Tungi fasad yoritgichlari (faqat tun rejimida — soyasiz projektorlar) */
 function NightFacadeLights() {
@@ -88,8 +92,8 @@ function NightFacadeLights() {
     { pos: [-8, 0.6, -14], target: [-8, 8, 0], intensity: 900 },
     { pos: [6, 0.6, -24], target: [4, 9, 0], intensity: 900 },
     { pos: [15.5, 0.4, -22], target: [15.5, 3, -12], intensity: 600 },
-    { pos: [44, 0.6, 16], target: [44, 7, 27], intensity: 900 },
-    { pos: [108, 0.6, 24], target: [108, 6, 37], intensity: 700 },
+    { pos: [REST_CX, 0.6, REST.z0 - 11], target: [REST_CX, 7, REST.z0], intensity: 900 },
+    { pos: [IST.x0 + 9, 0.6, IST.z0 - 12], target: [IST.x0 + 9, 8, IST.z0], intensity: 800 },
   ];
   return (
     <>

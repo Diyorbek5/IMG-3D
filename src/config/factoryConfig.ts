@@ -195,13 +195,39 @@ export const factoryConfig = {
   rearCorridorWidth: 1.8,
 
   /**
-   * Masterplandagi asosiy bino yonidagi ikki bino — vazifasi ko‘rsatilmagan, shunchaki bino sifatida
-   * (nomsiz, tomi yopiq) ko‘rsatiladi. O‘lchamlar masterplan bo‘yicha.
+   * Zavod yonidagi bino — ikki qavatli restoran (40 × 20.5 m).
+   * Zavod bilan restoran orasida yana bitta shunday restoran sig‘adigan bo‘sh joy qoldirilgan
+   * (`restaurantLot`), restoran sharqqa (old fasadga qaraganda chapga) surilgan.
    */
   neighborBuildings: [
-    { id: 'bldg-1', rect: { x0: 24, x1: 64, z0: 27, z1: 47.5 } as Rect, height: 10 },
-    { id: 'bldg-2', rect: { x0: 84, x1: 131, z0: 37, z1: 60 } as Rect, wing: { x0: 84, x1: 100, z0: 33, z1: 37 } as Rect, height: 9 },
+    { id: 'bldg-1', rect: { x0: 68, x1: 108, z0: 27, z1: 47.5 } as Rect, height: 10 },
   ] as { id: string; rect: Rect; wing?: Rect; height: number }[],
+
+  /**
+   * Zavod va restoran orasidagi bo‘sh maydon: o‘lchami restoran bilan bir xil (40 × 20.5 m) —
+   * yana bitta restoran sig‘adi. Hozircha bino yo‘q: oddiy asfalt maydon, mehmonlar avtoturargohi sifatida belgilangan.
+   */
+  restaurantLot: { x0: 26, x1: 66, z0: 27, z1: 47.5 } as Rect,
+
+  /**
+   * istek — rom (deraza-eshik profil tizimlari) fabrikasi: zavod va restoran ortidagi uzun sanoat binosi.
+   * Asosiy zavodga o‘xshash: g‘arbiy uchida 3 qavatli shishali ma’muriy blok, qolgan qismi — ishlab chiqarish sexi,
+   * shimoliy fasadning sharqiy qismida yuk tushirish-ortish doklari.
+   */
+  istekFactory: {
+    id: 'istek',
+    rect: { x0: 30, x1: 135, z0: 58, z1: 98 } as Rect,
+    /** ma’muriy blok uzunligi (x bo‘ylab) va balandligi */
+    officeLength: 18,
+    officeHeight: 12,
+    officeFloors: 3,
+    /** ishlab chiqarish sexi balandligi (parapet bilan) */
+    hallHeight: 9,
+    /** shimoliy fasaddagi doklar (x markazlari) */
+    docks: [113, 119, 125, 131],
+    /** sex yon fasadidagi katta darvoza (sharqiy fasad, z markazi) */
+    sideGateZ: 78,
+  },
 
   /** Katta avtomobil yo‘li (masterplanda qizil chiziq bilan belgilangan) */
   road: {
@@ -230,10 +256,9 @@ export const factoryConfig = {
     gateWidth: 12,
     parking: { x0: 39, x1: 78, z0: -30, z1: -3 } as Rect,
     lawns: [
-      { x0: 26, x1: 131, z0: 74, z1: 96 },
-      { x0: 26, x1: 58, z0: 100, z1: 124 },
-      { x0: 62, x1: 94, z0: 100, z1: 124 },
-      { x0: 98, x1: 131, z0: 100, z1: 124 },
+      { x0: 30, x1: 62, z0: 108, z1: 132 },
+      { x0: 66, x1: 98, z0: 108, z1: 132 },
+      { x0: 102, x1: 135, z0: 108, z1: 132 },
     ] as Rect[],
     auxBuildings: [
       { id: 'aux-1', name: 'Yordamchi bino (masterplan bo‘yicha, vazifasi ko‘rsatilmagan)', rect: { x0: 150, x1: 158, z0: 40, z1: 64 }, height: 4.5 },

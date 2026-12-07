@@ -9,6 +9,8 @@ import {
   concreteNormal,
   floorColor,
   grassColor,
+  grassMacro,
+  foliageNormal,
   roofNormal,
   shutterNormal,
   showroomFloorColor,
@@ -84,6 +86,20 @@ function tintGlass(color: string, opacity: number) {
     side: THREE.DoubleSide,
     depthWrite: false,
   });
+}
+
+/** Maysaga katta masshtabli rang o‘zgaruvchanligi qo‘shish (takrorlanish sezilmasligi uchun) */
+function macroVariation(m: THREE.MeshStandardMaterial) {
+  const macro = grassMacro();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.macroMap = { value: macro };
+    sh.fragmentShader = 'uniform sampler2D macroMap;\n' + sh.fragmentShader.replace(
+      '#include <map_fragment>',
+      '#include <map_fragment>\n  diffuseColor.rgb *= mix(vec3(1.0), texture2D(macroMap, vMapUv * 0.05).rgb * 1.6, 0.9);',
+    );
+  };
+  m.customProgramCacheKey = () => 'grass-macro';
+  return m;
 }
 
 export function getMaterials(): Lib {
@@ -171,16 +187,17 @@ export function getMaterials(): Lib {
 
     asphalt: withMaps(std({ color: '#ffffff', roughness: 0.93, metalness: 0 }), asphaltColor(), asphaltNormal(), 0.5),
     yardConcrete: withMaps(std({ color: '#ffffff', roughness: 0.9 }), concreteColor(), concreteNormal(), 0.6),
-    grass: withMaps(std({ color: '#ffffff', roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }), grassColor()),
+    grass: macroVariation(withMaps(std({ color: '#ffffff', roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }), grassColor())),
     markingWhite: std({ color: '#efefea', roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     markingYellow: std({ color: '#f0bf1a', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     markingGreen: std({ color: '#3fae5a', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     markingRed: std({ color: '#d0453a', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    markingBlue: std({ color: '#2f6fb8', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     curb: withMaps(std({ color: '#c9c6bf', roughness: 0.9 }), undefined, concreteNormal(), 0.5),
-    treeCrown: std({ color: '#ffffff', roughness: 0.92 }),
+    treeCrown: withMaps(std({ color: '#ffffff', roughness: 0.88 }), undefined, foliageNormal(), 1.4),
     treeTrunk: std({ color: '#5a4636', roughness: 0.95 }),
     cypress: std({ color: '#ffffff', roughness: 0.9, flatShading: true }),
-    shrub: std({ color: '#ffffff', roughness: 0.92, flatShading: true }),
+    shrub: withMaps(std({ color: '#ffffff', roughness: 0.9 }), undefined, foliageNormal(), 1.2),
   };
   return lib;
 }

@@ -11,6 +11,7 @@ import { CameraController } from './CameraController';
 import { Lighting } from './Lighting';
 import { FactoryBuilding } from './building/FactoryBuilding';
 import { AuxBuildings, NeighborBuildings } from './building/Warehouse';
+import { IstekFactory } from './building/IstekFactory';
 import { ProductionLine } from './equipment/ProductionLine';
 import { ExternalModels } from './ExternalModels';
 import { Dimensions, FlowArrows, ScaleGrid, SelectedTag, SelectionHighlight, ZoneLabels } from './overlays/Overlays';
@@ -52,6 +53,7 @@ function SceneContent() {
       <FactoryBuilding />
       <NeighborBuildings />
       <Restaurant />
+      <IstekFactory />
       <AuxBuildings />
       <ProductionLine />
       <Vehicles />

@@ -7,6 +7,7 @@ import { getMaterials } from '../../three/materials';
 import { Built, Selectable } from '../common/Built';
 import { polygonGeometry } from './RoadNetwork';
 import { animationConfig } from '../../config/animationConfig';
+import { restaurantLotLayout, restaurantLotStalls, STALL_W } from '../../lib/siteLayout';
 
 /** Dunyo-metr UV bilan gorizontal tekislik */
 function groundPlane(w: number, d: number, cx: number, cz: number, y: number) {
@@ -38,22 +39,25 @@ export function SiteGround() {
     const W = cfg.building.width / 2;
     const L = cfg.building.totalLength;
     const yA = 0.035;
+    const yl = 0.075;
+    const mark = (key: 'markingYellow' | 'markingWhite' | 'markingGreen' | 'markingRed', x0: number, z0: number, x1: number, z1: number) =>
+      b.boxMinMax(key, x0, yl, z0, x1, yl + 0.004, z1);
 
-    /* ---- asfalt maydon (yuk mashinalari aylanma yo‘li va yuklash maydonlari) ---- */
-    const [rw, fw] = cfg.neighborBuildings;
-    const fwZ0 = Math.min(fw.rect.z0, fw.wing?.z0 ?? fw.rect.z0);
+    /* ---- asfalt maydon: zavod oldi, bo‘sh maydon, restoran oldi, istek fabrikasi atrofidagi yo‘llar ---- */
+    const ist = cfg.istekFactory.rect;
+    const E = cfg.site.apronEastX;
     b.add(
       'asphalt',
       polygonGeometry(
         [
           [W, fz(W)],
-          [cfg.site.apronEastX, fz(cfg.site.apronEastX)],
-          [cfg.site.apronEastX, fw.rect.z0],
-          [fw.wing ? fw.wing.x1 : fw.rect.x0, fw.rect.z0],
-          [fw.wing ? fw.wing.x1 : fw.rect.x0, fwZ0],
-          [fw.rect.x0, fwZ0],
-          [fw.rect.x0, rw.rect.z0],
-          [W, rw.rect.z0],
+          [E, fz(E)],
+          [E, ist.z1 + 8],
+          [ist.x1, ist.z1 + 8],
+          [ist.x1, ist.z0],
+          [W + 7, ist.z0],
+          [W + 7, cfg.restaurantLot.z1],
+          [W, cfg.restaurantLot.z1],
         ],
         yA,
       ),
@@ -68,15 +72,64 @@ export function SiteGround() {
     // binolar atrofidagi yong‘in-texnik yo‘llari (beton)
     b.add('concrete', polygonGeometry(rectPoly(-W - 7, -14, -W, L + 7), yA));
     b.add('concrete', polygonGeometry(rectPoly(-W - 7, L, W + 10, L + 7), yA));
-    b.add('concrete', polygonGeometry(rectPoly(W, rw.rect.z0, rw.rect.x0, L), yA));
-    b.add('concrete', polygonGeometry(rectPoly(rw.rect.x0, rw.rect.z1, rw.rect.x1 + 2, rw.rect.z1 + 4), yA));
+    b.add('concrete', polygonGeometry(rectPoly(W, cfg.restaurantLot.z1, W + 7, L), yA));
+    // istek fabrikasi atrofidagi trotuar (1.8 m) va janubiy yong‘in yo‘li
+    b.add('concrete', polygonGeometry(rectPoly(ist.x0 - 1.8, ist.z1, ist.x1, ist.z1 + 6), yA));
+    b.add('concrete', polygonGeometry(rectPoly(W + 7, ist.z0, ist.x0, ist.z1 + 6), yA));
+    for (const [x0, z0, x1, z1] of [
+      [ist.x0 - 1.8, ist.z0 - 1.8, ist.x1 + 1.2, ist.z0],
+      [ist.x1, ist.z0, ist.x1 + 1.2, ist.z1],
+    ])
+      b.boxMinMax('curb', x0, 0, z0, x1, 0.13, z1);
+    // restoran atrofidagi piyodalar yo‘lagi (tosh plitka)
+    const rr = cfg.neighborBuildings[0].rect;
+    b.boxMinMax('curb', rr.x0 - 2, 0, rr.z0 - 0.2, rr.x0, 0.12, rr.z1 + 1.5);
+    b.boxMinMax('curb', rr.x1, 0, rr.z0 - 0.2, rr.x1 + 2, 0.12, rr.z1 + 1.5);
+    b.boxMinMax('curb', rr.x0 - 2, 0, rr.z1, rr.x1 + 2, 0.12, rr.z1 + 1.5);
+
+    /* ---- bo‘sh maydon: restoran mehmonlari avtoturargohi (o‘rtasi bo‘sh) ---- */
+    {
+      const LL = restaurantLotLayout();
+      const lr = LL.rect;
+      // chegara bordyurlari
+      b.boxMinMax('curb', lr.x0, 0, lr.z1 - 0.25, lr.x1, 0.15, lr.z1);
+      b.boxMinMax('curb', lr.x0, 0, lr.z0 + 0.0, lr.x0 + 0.25, 0.15, lr.z1);
+      // joylar chiziqlari
+      for (const row of [LL.rowA, LL.rowB]) {
+        for (let i = 0; i <= LL.n; i++) {
+          const x = LL.x0 + i * STALL_W;
+          b.boxMinMax('markingWhite', x - 0.06, yA + 0.002, row.z0, x + 0.06, yA + 0.006, row.z1);
+        }
+      }
+      // g‘ildirak to‘xtatgichlari
+      for (const st of restaurantLotStalls()) {
+        const zStop = st.rot < 0 ? LL.rowA.z0 + 0.6 : LL.rowB.z1 - 0.6;
+        b.boxMinMax('concreteDark', st.x - 0.8, 0, zStop - 0.08, st.x + 0.8, 0.12, zStop + 0.08);
+        if (st.accessible) {
+          const row = st.rot < 0 ? LL.rowA : LL.rowB;
+          b.boxMinMax('markingBlue', st.x - 1.15, yA + 0.003, row.z0 + 0.1, st.x + 1.15, yA + 0.005, row.z1 - 0.1);
+        }
+      }
+      // harakat yo‘nalishi strelkalari (yo‘lak o‘rtasida, ingichka)
+      const az = (LL.rowA.z1 + LL.rowB.z0) / 2;
+      for (let x = lr.x0 + 8; x < lr.x1 - 4; x += 12) {
+        b.boxMinMax('markingWhite', x - 1.2, yA + 0.002, az - 0.08, x + 0.6, yA + 0.006, az + 0.08);
+        b.add('markingWhite', new THREE.BoxGeometry(0.9, 0.004, 0.14), [x + 0.75, yA + 0.004, az - 0.25], [0, -0.7, 0]);
+        b.add('markingWhite', new THREE.BoxGeometry(0.9, 0.004, 0.14), [x + 0.75, yA + 0.004, az + 0.25], [0, 0.7, 0]);
+      }
+      // piyodalar o‘tish joyi: turargohdan restoran kirishiga
+      for (let z = LL.rowA.z0; z < LL.rowB.z1; z += 0.9) b.boxMinMax('markingWhite', lr.x1 - 0.1, yA + 0.002, z, lr.x1 + 1.9, yA + 0.006, z + 0.45);
+    }
+
+    /* ---- istek fabrikasi doklari oldidagi sariq xavfsizlik chiziqlari ---- */
+    for (const dx of cfg.istekFactory.docks) {
+      mark('markingYellow', dx - 1.8, ist.z0 - 18, dx - 1.65, ist.z0 - 1.8);
+      mark('markingYellow', dx + 1.65, ist.z0 - 18, dx + 1.8, ist.z0 - 1.8);
+    }
 
     /* ---- old logistika maydoni (beton, 5 m choklar bilan) ---- */
     const y = frontYardRect();
     b.add('yardConcrete', polygonGeometry(rectPoly(y.x0, y.z0, y.x1, y.z1), 0.07));
-    const yl = 0.075;
-    const mark = (key: 'markingYellow' | 'markingWhite' | 'markingGreen' | 'markingRed', x0: number, z0: number, x1: number, z1: number) =>
-      b.boxMinMax(key, x0, yl, z0, x1, yl + 0.004, z1);
     // hovli chegarasi
     mark('markingYellow', y.x0, y.z0, y.x1, y.z0 + 0.15);
     mark('markingYellow', y.x0, y.z0, y.x0 + 0.15, y.z1);

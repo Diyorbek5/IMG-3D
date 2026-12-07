@@ -81,7 +81,7 @@ function Uplights({ items }: { items: { pos: [number, number, number]; w: number
 }
 
 /**
- * Restoran — zavod yonidagi to‘rtburchak bino (masterplandagi 1-qo‘shni bino o‘rnida).
+ * Restoran — zavod yonidagi to‘rtburchak bino; zavoddan bitta restoran sig‘adigan bo‘sh maydon bilan ajratilgan.
  * Klassik krem fasad, arkali derazalar, frontonli pavilonlar va portik; ichida milliy uslubdagi
  * asosiy zal va bar (1-qavat), ikki VIP zal va to‘rtta VIP xona (2-qavat).
  */

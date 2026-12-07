@@ -1,6 +1,7 @@
 import { equipmentConfig } from '../config/equipmentConfig';
 import { factoryConfig, type ValueStatus } from '../config/factoryConfig';
 import { computeLineLayout, FLOOR_Y } from './lineLayout';
+import { istekLayout, restaurantLotStalls } from './siteLayout';
 import { restaurantLayout, RESTAURANT_ID } from './restaurant';
 import { frontYardRect, getSegments, HALF_W, rollerDoors, showroomRect } from './layout';
 
@@ -146,7 +147,7 @@ export function getEntities(): Entity[] {
         name: 'Restoran',
         term: 'Restaurant',
         description:
-          'Zavod yonidagi ikki qavatli restoran. Klassik uslubdagi krem rang fasad: arkali katta derazalar, pilyastrlar, karnizlar, frontonli ikki pavilon, markazda portik va temir panjarali balkonlar, terrakota tom; kechqurun fasad pastdan yoritiladi. Ichki qism milliy uslubda: arkalar, gilamlar, so‘zana va laganlar, fonuslar, majolika va ikat bezaklari.',
+          'Zavod yonidagi ikki qavatli restoran (zavoddan bitta restoran sig‘adigan bo‘sh maydon bilan ajratilgan). Klassik uslubdagi krem rang fasad: arkali katta derazalar, pilyastrlar, karnizlar, frontonli ikki pavilon, markazda portik va temir panjarali balkonlar, terrakota tom; kechqurun fasad pastdan yoritiladi. Ichki qism milliy uslubda: arkalar, gilamlar, so‘zana va laganlar, fonuslar, majolika va ikat bezaklari.',
         dims: { length: nb.rect.z1 - z0, width: nb.rect.x1 - nb.rect.x0, height: R.PAV_EAVE, status: 'confirmed', note: `2 qavat; 1-qavat ≈${seats1} o‘rin, 2-qavat ≈${seats2} o‘rin + ${R.vipRooms.length} ta VIP xona.` },
         bounds: { min: [nb.rect.x0, 0, z0 - R.portico.depth], max: [nb.rect.x1, R.PAV_EAVE + 2.8, nb.rect.z1] },
         role: 'Xodimlar, mehmonlar va mijozlar uchun ovqatlanish, tadbirlar',
@@ -180,6 +181,31 @@ export function getEntities(): Entity[] {
       group: 'Tashqi binolar',
     });
   });
+  {
+    const I = istekLayout(cfg);
+    out.push({
+      id: I.id,
+      kind: 'building',
+      name: 'istek — rom fabrikasi',
+      term: 'PVC/aluminium window & door systems plant',
+      description:
+        'Zavod va restoran ortidagi uzun sanoat binosi: deraza-eshik profil tizimlari (rom) ishlab chiqarish. G‘arbiy uchida 3 qavatli shishali ma’muriy blok (qabulxona va ko‘rgazma, ofislar, majlislar xonasi), qolgan qismi — ishlab chiqarish sexi: sendvich-panel devorlar, lenta derazalar, zenit fonarlari va quyosh panellari. Shimoliy fasadda 4 ta yuk doki (germetizator, bamper, dok ko‘prigi), sharqiy fasadda katta darvoza.',
+      dims: { length: I.rect.z1 - I.rect.z0, width: I.rect.x1 - I.rect.x0, height: I.officeHeight, status: 'estimated', note: `Ma’muriy blok ${I.officeLength} m (${I.officeFloors} qavat, ${I.officeHeight} m), sex ${I.hall.x1 - I.hall.x0} m (${I.hallHeight} m). O‘lchamlar konfiguratsiyada o‘zgartiriladi.` },
+      bounds: { min: [I.rect.x0, 0, I.rect.z0], max: [I.rect.x1, I.officeHeight, I.rect.z1] },
+      role: 'Rom (deraza-eshik) tizimlari ishlab chiqarish',
+      group: 'Tashqi binolar',
+    });
+    const lot = cfg.restaurantLot;
+    out.push({
+      id: 'restaurant-lot',
+      kind: 'site',
+      name: 'Bo‘sh maydon (mehmonlar avtoturargohi)',
+      description: `Zavod va restoran orasidagi bo‘sh joy: o‘lchami restoran bilan bir xil — yana bitta restoran sig‘adi. Hozircha bino yo‘q, oddiy asfalt maydon mehmonlar avtoturargohi sifatida belgilangan (${restaurantLotStalls(cfg).length} ta joy, ulardan 4 tasi nogironlar uchun), o‘rtasi bo‘sh.`,
+      dims: { length: lot.z1 - lot.z0, width: lot.x1 - lot.x0, height: 0, status: 'confirmed' },
+      bounds: { min: [lot.x0, 0, lot.z0], max: [lot.x1, 0.5, lot.z1] },
+      group: 'Tashqi hudud',
+    });
+  }
   for (const a of cfg.site.auxBuildings) {
     out.push({
       id: a.id,

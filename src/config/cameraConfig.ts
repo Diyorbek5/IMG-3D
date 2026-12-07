@@ -1,4 +1,9 @@
 import type { CameraPreset } from '../state/store';
+import { factoryConfig } from './factoryConfig';
+
+/** Restoran ko‘rinishlari restoran joylashuviga bog‘langan (restoran g‘arbiy chegarasi = RX) */
+const RX = factoryConfig.neighborBuildings[0].rect.x0;
+const IR = factoryConfig.istekFactory.rect;
 
 /**
  * Kamera ko‘rinishlari: pozitsiya va qarash nuqtasi (metr).
@@ -21,11 +26,13 @@ export const cameraConfig: {
     /** Showroom ichi: kirish yonidan resepshn va brend devoriga qarab */
     showroom: { position: [-13.6, 4.3, -23.3], target: [-14.3, 1.7, -5], label: 'Showroom ichi' },
     /** Restoran: old fasad (kechki yoritish uchun "Tun" rejimi tavsiya etiladi) */
-    restaurant: { position: [35, 5.8, -2.5], target: [45, 6.4, 27], label: 'Restoran' },
+    restaurant: { position: [RX + 11, 5.8, -2.5], target: [RX + 21, 6.4, 27], label: 'Restoran' },
     /** Restoran 1-qavat: lobbidan asosiy zal va bar tomon */
-    restaurantHall: { position: [44, 2.35, 29.2], target: [44, 2.3, 42], label: 'Restoran — asosiy zal' },
+    restaurantHall: { position: [RX + 20, 2.35, 29.2], target: [RX + 20, 2.3, 42], label: 'Restoran — asosiy zal' },
     /** Restoran 2-qavat: 1-VIP zal (banket stoli) */
-    restaurantVip: { position: [40, 7.1, 28.2], target: [32.5, 5.6, 33.4], label: 'Restoran — VIP zal' },
+    restaurantVip: { position: [RX + 16, 7.1, 28.2], target: [RX + 8.5, 5.6, 33.4], label: 'Restoran — VIP zal' },
+    /** istek rom fabrikasi: bo‘sh maydon tomondan, shishali ma’muriy blok va sex */
+    istek: { position: [IR.x0 - 22, 22, IR.z0 - 48], target: [IR.x0 + 38, 3, IR.z0 + 12], label: 'istek fabrikasi' },
   },
   top: { center: [65, 0, 38], extent: [250, 235] },
   walkthrough: {

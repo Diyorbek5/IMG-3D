@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { factoryConfig } from '../../config/factoryConfig';
 import { roadFrame, siteNorthZ } from '../../lib/layout';
 import { GeoBuilder } from '../../three/GeoBuilder';
@@ -7,6 +8,8 @@ import { getMaterials } from '../../three/materials';
 import { lightPoolTexture } from '../../three/textures';
 import { useStore } from '../../state/store';
 import { Built, Selectable } from '../common/Built';
+import { CAR_COLORS, carGeometries, carMaterials, carPaint } from '../../three/carGeometry';
+import { restaurantLotStalls } from '../../lib/siteLayout';
 
 let seed = 7;
 const rnd = () => {
@@ -100,8 +103,21 @@ function jitter(g: THREE.BufferGeometry, k: number) {
     }
     pos.setXYZ(i, pos.getX(i) * f, pos.getY(i) * f * (pos.getY(i) < 0 ? 0.75 : 1), pos.getZ(i) * f);
   }
-  g.computeVertexNormals();
-  return g;
+  // silliq soyalanish uchun umumiy uchlarni birlashtirish (yassi qirralar ko‘rinmasin)
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  const merged = mergeVertices(g);
+  g.dispose();
+  merged.computeVertexNormals();
+  // sferik UV (barg normal xaritasi uchun)
+  const p = merged.getAttribute('position') as THREE.BufferAttribute;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    uv[i * 2] = Math.atan2(p.getZ(i), p.getX(i)) / (Math.PI * 2) + 0.5;
+    uv[i * 2 + 1] = p.getY(i) * 0.5 + 0.5;
+  }
+  merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return merged;
 }
 
 function InstancedTrees({ items }: { items: TreeInst[] }) {
@@ -111,16 +127,17 @@ function InstancedTrees({ items }: { items: TreeInst[] }) {
   const shrubs = items.filter((t) => t.kind === 'shrub');
   const geos = useMemo(
     () => ({
-      crown: jitter(new THREE.IcosahedronGeometry(1, 2), 0.16),
+      crown: jitter(new THREE.IcosahedronGeometry(1, 3), 0.2),
       trunk: new THREE.CylinderGeometry(0.12, 0.2, 1, 6),
       cone: new THREE.ConeGeometry(1, 1, 8),
-      shrub: new THREE.IcosahedronGeometry(1, 0),
+      shrub: jitter(new THREE.IcosahedronGeometry(1, 2), 0.18),
     }),
     [],
   );
   useEffect(() => () => Object.values(geos).forEach((g) => g.dispose()), [geos]);
   const crown = useRef<THREE.InstancedMesh>(null);
   const crown2 = useRef<THREE.InstancedMesh>(null);
+  const crown3 = useRef<THREE.InstancedMesh>(null);
   const trunk = useRef<THREE.InstancedMesh>(null);
   const cone = useRef<THREE.InstancedMesh>(null);
   const shrub = useRef<THREE.InstancedMesh>(null);
@@ -136,13 +153,21 @@ function InstancedTrees({ items }: { items: TreeInst[] }) {
       q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0));
       m.compose(new THREE.Vector3(t.x, h * 0.32, t.z), q, new THREE.Vector3(1.2 * t.s, h * 0.64, 1.2 * t.s));
       trunk.current?.setMatrixAt(i, m);
-      m.compose(new THREE.Vector3(t.x, h * 0.72, t.z), q, new THREE.Vector3(2.6 * t.s, 2.3 * t.s, 2.6 * t.s));
+      // toj: uch bo‘lakli, har bir daraxtda tasodifiy shakl (tabiiyroq siluet)
+      const sx = 0.9 + rnd() * 0.25;
+      const sz = 0.9 + rnd() * 0.25;
+      m.compose(new THREE.Vector3(t.x, h * 0.7, t.z), q, new THREE.Vector3(2.5 * t.s * sx, 2.2 * t.s, 2.5 * t.s * sz));
       crown.current?.setMatrixAt(i, m);
-      m.compose(new THREE.Vector3(t.x + 0.6 * t.s, h * 0.9, t.z - 0.4 * t.s), q, new THREE.Vector3(1.7 * t.s, 1.6 * t.s, 1.7 * t.s));
+      const a1 = rnd() * Math.PI * 2;
+      m.compose(new THREE.Vector3(t.x + Math.cos(a1) * 0.9 * t.s, h * (0.86 + rnd() * 0.08), t.z + Math.sin(a1) * 0.9 * t.s), q, new THREE.Vector3(1.7 * t.s, 1.55 * t.s, 1.7 * t.s));
       crown2.current?.setMatrixAt(i, m);
-      c.set(greens[i % greens.length]).multiplyScalar(0.85 + rnd() * 0.3);
+      const a2 = a1 + Math.PI * (0.7 + rnd() * 0.6);
+      m.compose(new THREE.Vector3(t.x + Math.cos(a2) * 1.1 * t.s, h * (0.62 + rnd() * 0.06), t.z + Math.sin(a2) * 1.1 * t.s), q, new THREE.Vector3(1.55 * t.s, 1.35 * t.s, 1.55 * t.s));
+      crown3.current?.setMatrixAt(i, m);
+      c.set(greens[i % greens.length]).multiplyScalar(0.8 + rnd() * 0.3);
       crown.current?.setColorAt(i, c);
-      crown2.current?.setColorAt(i, c.multiplyScalar(1.08));
+      crown3.current?.setColorAt(i, c.clone().multiplyScalar(0.9));
+      crown2.current?.setColorAt(i, c.multiplyScalar(1.1));
     });
     cyp.forEach((t, i) => {
       const h = 7.5 * t.s;
@@ -158,7 +183,7 @@ function InstancedTrees({ items }: { items: TreeInst[] }) {
       c.set(rnd() > 0.5 ? '#4b6b30' : '#5c7836').multiplyScalar(0.85 + rnd() * 0.3);
       shrub.current?.setColorAt(i, c);
     });
-    for (const r of [crown, crown2, trunk, cone, shrub]) {
+    for (const r of [crown, crown2, crown3, trunk, cone, shrub]) {
       if (!r.current) continue;
       r.current.instanceMatrix.needsUpdate = true;
       if (r.current.instanceColor) r.current.instanceColor.needsUpdate = true;
@@ -171,6 +196,7 @@ function InstancedTrees({ items }: { items: TreeInst[] }) {
       <instancedMesh ref={trunk} args={[geos.trunk, mats.treeTrunk, trees.length]} castShadow />
       <instancedMesh ref={crown} args={[geos.crown, mats.treeCrown, trees.length]} castShadow receiveShadow />
       <instancedMesh ref={crown2} args={[geos.crown, mats.treeCrown, trees.length]} castShadow receiveShadow />
+      <instancedMesh ref={crown3} args={[geos.crown, mats.treeCrown, trees.length]} castShadow receiveShadow />
       <instancedMesh ref={cone} args={[geos.cone, mats.cypress, cyp.length]} castShadow receiveShadow />
       <instancedMesh ref={shrub} args={[geos.shrub, mats.shrub, shrubs.length]} castShadow receiveShadow />
     </group>
@@ -183,7 +209,20 @@ function lampPositions(): { x: number; z: number; rot: number }[] {
   const out: { x: number; z: number; rot: number }[] = [];
   const W = cfg.building.width / 2;
   for (let z = 4; z < cfg.building.totalLength; z += 24) out.push({ x: -W - 6.5, z, rot: 0 });
-  for (let x = 40; x < 136; x += 20) if (![50, 116, 92].some((a) => Math.abs(a - x) < 4)) out.push({ x, z: 21.5, rot: Math.PI / 2 });
+  const rest = cfg.neighborBuildings[0].rect;
+  const restCx = (rest.x0 + rest.x1) / 2;
+  for (let x = 40; x < 136; x += 20) if (Math.abs(x - restCx) > 14) out.push({ x, z: 21.5, rot: Math.PI / 2 });
+  // bo‘sh maydon (mehmonlar turargohi) chetlarida — o‘rtasi bo‘sh qoladi
+  const lot = cfg.restaurantLot;
+  for (const z of [lot.z0 + 3, lot.z1 - 3]) {
+    out.push({ x: lot.x0 - 0.6, z, rot: 0 });
+    out.push({ x: lot.x1 + 1, z, rot: Math.PI });
+  }
+  // restoran va istek fabrikasi orasidagi xizmat yo‘li
+  const ist = cfg.istekFactory.rect;
+  const docks = cfg.istekFactory.docks;
+  for (let x = ist.x0 + 8; x < ist.x1; x += 22) if (x < docks[0] - 5 || x > docks[docks.length - 1] + 5) out.push({ x, z: ist.z0 - 1.6, rot: Math.PI / 2 });
+  for (let z = ist.z0 + 8; z < ist.z1; z += 20) out.push({ x: ist.x1 + 1.6, z, rot: 0 });
   for (let z = -30; z < 4; z += 16) out.push({ x: 24, z, rot: Math.PI });
   for (let x = cfg.site.parking.x0 + 6; x < cfg.site.parking.x1; x += 14) out.push({ x, z: cfg.site.parking.z0 + 18.25, rot: Math.PI / 2 });
   out.push({ x: -38, z: -30, rot: 0 });
@@ -315,45 +354,99 @@ function SiteFurniture() {
   );
 }
 
-/** Turargohdagi avtomobillar (instancing) */
+interface ParkedCar {
+  x: number;
+  z: number;
+  rot: number;
+  c: string;
+  v: 'sedan' | 'suv';
+}
+
+/** Turargoh joylari: asosiy avtoturargoh va restoran oldidagi bo‘sh maydon (mehmonlar avtoturargohi) */
+export function parkedCarLayout(): ParkedCar[] {
+  const out: ParkedCar[] = [];
+  let s = 3;
+  const next = () => {
+    s = (s * 7 + 3) % 11;
+    return s;
+  };
+  const pick = (x: number) => CAR_COLORS[(s * 5 + Math.round(x * 3)) % CAR_COLORS.length];
+  // asosiy avtoturargoh: 3 qator (2.5 m qadam), mashinalar qatorga perpendikulyar
+  const pk = factoryConfig.site.parking;
+  const rows: { z: number; rot: number }[] = [
+    { z: pk.z0 + 4, rot: Math.PI / 2 },
+    { z: pk.z0 + 15, rot: -Math.PI / 2 },
+    { z: pk.z0 + 21.5, rot: Math.PI / 2 },
+  ];
+  for (const r of rows)
+    for (let x = pk.x0 + 2.25; x < pk.x1 - 1; x += 2.5) {
+      if (next() % 3 === 0) continue;
+      out.push({ x: x + (s % 2 ? 0.05 : -0.07), z: r.z + ((s % 4) - 1.5) * 0.12, rot: r.rot + ((s % 3) - 1) * 0.03, c: pick(x), v: s % 4 === 1 ? 'suv' : 'sedan' });
+    }
+  // restoran mehmonlari turargohi (bo‘sh maydon) — kam band
+  for (const st of restaurantLotStalls()) {
+    if (next() % 5 > 1) continue;
+    out.push({ x: st.x + (s % 2 ? 0.06 : -0.05), z: st.z, rot: st.rot + ((s % 3) - 1) * 0.025, c: pick(st.x), v: s % 3 === 0 ? 'suv' : 'sedan' });
+  }
+  return out;
+}
+
+/** Turargohdagi avtomobillar (instancing): kuzov, oynalar, shinalar, disklar, chiroqlar */
 function ParkedCars() {
-  const cars = useMemo(() => {
-    const pk = factoryConfig.site.parking;
-    const rows = [pk.z0 + 4, pk.z0 + 15, pk.z0 + 21.5];
-    const out: { x: number; z: number; c: string }[] = [];
-    const colors = ['#e8e9eb', '#1f2328', '#8a9097', '#c9ccd1', '#3a4a5c', '#7b1c1c', '#d8d4cc'];
-    let s = 3;
-    for (const z of rows)
-      for (let x = pk.x0 + 2.25; x < pk.x1 - 1; x += 2.5) {
-        s = (s * 7 + 3) % 11;
-        if (s % 3 === 0) continue;
-        out.push({ x, z, c: colors[(s + Math.round(x)) % colors.length] });
-      }
-    return out;
-  }, []);
-  const body = useRef<THREE.InstancedMesh>(null);
-  const cabin = useRef<THREE.InstancedMesh>(null);
-  const geos = useMemo(() => ({ body: new THREE.BoxGeometry(1.8, 0.75, 4.4), cabin: new THREE.BoxGeometry(1.6, 0.55, 2.3) }), []);
-  useEffect(() => () => Object.values(geos).forEach((g) => g.dispose()), [geos]);
-  const bodyMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.6, roughness: 0.35 }), []);
-  useEffect(() => () => bodyMat.dispose(), [bodyMat]);
-  useLayoutEffect(() => {
-    const m = new THREE.Matrix4();
-    const c = new THREE.Color();
-    cars.forEach((car, i) => {
-      m.makeTranslation(car.x, 0.62, car.z);
-      body.current?.setMatrixAt(i, m);
-      body.current?.setColorAt(i, c.set(car.c));
-      m.makeTranslation(car.x, 1.25, car.z + 0.2);
-      cabin.current?.setMatrixAt(i, m);
-    });
-    for (const r of [body, cabin]) if (r.current) r.current.instanceMatrix.needsUpdate = true;
-    if (body.current?.instanceColor) body.current.instanceColor.needsUpdate = true;
-  }, [cars]);
+  const cars = useMemo(parkedCarLayout, []);
+  const groups = useMemo(() => (['sedan', 'suv'] as const).map((v) => ({ v, list: cars.filter((c) => c.v === v) })), [cars]);
   return (
     <group name="ParkedCars">
-      <instancedMesh ref={body} args={[geos.body, bodyMat, cars.length]} castShadow receiveShadow />
-      <instancedMesh ref={cabin} args={[geos.cabin, getMaterials().glassDark, cars.length]} castShadow />
+      {groups.map((g) => (
+        <CarInstances key={g.v} variant={g.v} cars={g.list} />
+      ))}
+    </group>
+  );
+}
+
+function CarInstances({ variant, cars }: { variant: 'sedan' | 'suv'; cars: ParkedCar[] }) {
+  const geo = carGeometries(variant);
+  const cm = carMaterials();
+  const paint = useMemo(() => carPaint('#ffffff'), []);
+  useEffect(() => () => paint.dispose(), [paint]);
+  const refs = {
+    body: useRef<THREE.InstancedMesh>(null),
+    glass: useRef<THREE.InstancedMesh>(null),
+    trim: useRef<THREE.InstancedMesh>(null),
+    rims: useRef<THREE.InstancedMesh>(null),
+    head: useRef<THREE.InstancedMesh>(null),
+    tail: useRef<THREE.InstancedMesh>(null),
+  };
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const c = new THREE.Color();
+    const one = new THREE.Vector3(1, 1, 1);
+    cars.forEach((car, i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), car.rot);
+      m.compose(new THREE.Vector3(car.x, 0.04, car.z), q, one);
+      for (const r of Object.values(refs)) r.current?.setMatrixAt(i, m);
+      refs.body.current?.setColorAt(i, c.set(car.c));
+    });
+    for (const r of Object.values(refs)) {
+      if (!r.current) continue;
+      r.current.instanceMatrix.needsUpdate = true;
+      if (r.current.instanceColor) r.current.instanceColor.needsUpdate = true;
+      r.current.computeBoundingSphere();
+    }
+    // refs obyekti har renderda yangi, lekin ref’lar barqaror
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cars]);
+  const n = cars.length;
+  if (n === 0) return null;
+  return (
+    <group>
+      <instancedMesh ref={refs.body} args={[geo.body, paint, n]} castShadow receiveShadow />
+      <instancedMesh ref={refs.glass} args={[geo.glass, cm.glass, n]} castShadow />
+      <instancedMesh ref={refs.trim} args={[geo.trim, cm.trim, n]} castShadow />
+      <instancedMesh ref={refs.rims} args={[geo.rims, cm.rims, n]} />
+      <instancedMesh ref={refs.head} args={[geo.head, cm.head, n]} />
+      <instancedMesh ref={refs.tail} args={[geo.tail, cm.tail, n]} />
     </group>
   );
 }

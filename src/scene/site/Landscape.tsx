@@ -9,7 +9,8 @@ import { lightPoolTexture } from '../../three/textures';
 import { useStore } from '../../state/store';
 import { Built, Selectable } from '../common/Built';
 import { CAR_COLORS, carGeometries, carMaterials, carPaint } from '../../three/carGeometry';
-import { restaurantLotStalls } from '../../lib/siteLayout';
+import { entranceStone } from '../../lib/siteLayout';
+import { EntranceStone } from './EntranceStone';
 
 let seed = 7;
 const rnd = () => {
@@ -62,10 +63,23 @@ function treeLayout(): TreeInst[] {
     for (let x = l.x0 + 3; x < l.x1 - 2; x += 9) out.push({ x, z: l.z0 + 2, s: 0.75 + rnd() * 0.3, kind: 'tree' });
     for (let x = l.x0 + 2; x < l.x1 - 1; x += 2.2) out.push({ x, z: l.z1 - 0.8, s: 0.6 + rnd() * 0.25, kind: 'shrub' });
   }
+  // IMG logotipli tosh atrofidagi gulzor: orqasida past butalar qatori, yonlarida kiparislar
+  const stone = entranceStone();
+  {
+    const c = Math.cos(stone.rotY);
+    const sn = Math.sin(stone.rotY);
+    const at = (lx: number, lz: number) => ({ x: stone.x + lx * c + lz * sn, z: stone.z - lx * sn + lz * c });
+    for (let lx = -stone.length / 2 - 0.4; lx <= stone.length / 2 + 0.4; lx += 1.3) out.push({ ...at(lx, -stone.depth / 2 - 1.1), s: 0.62 + rnd() * 0.15, kind: 'shrub' });
+    for (const sx of [-1, 1]) {
+      out.push({ ...at(sx * (stone.length / 2 + 2.4), -0.6), s: 0.75, kind: 'cypress' });
+      out.push({ ...at(sx * (stone.length / 2 + 1.5), 1.0), s: 0.5, kind: 'shrub' });
+    }
+  }
   // old landshaft orolchalari (hovli va to‘siq orasida) — faqat past butalar markazda
   for (let x = -44; x < 2; x += 1.9) {
     const z = siteNorthZ(x) + 3.2;
     if (z > -41) continue;
+    if (Math.abs(x - stone.x) < stone.length / 2 + 3) continue;
     out.push({ x, z, s: 0.55 + rnd() * 0.25, kind: 'shrub' });
     if (x < -26 && Math.round(x) % 3 === 0) out.push({ x, z: z + 3, s: 0.8, kind: 'tree' });
   }
@@ -212,12 +226,6 @@ function lampPositions(): { x: number; z: number; rot: number }[] {
   const rest = cfg.neighborBuildings[0].rect;
   const restCx = (rest.x0 + rest.x1) / 2;
   for (let x = 40; x < 136; x += 20) if (Math.abs(x - restCx) > 14) out.push({ x, z: 21.5, rot: Math.PI / 2 });
-  // bo‘sh maydon (mehmonlar turargohi) chetlarida — o‘rtasi bo‘sh qoladi
-  const lot = cfg.restaurantLot;
-  for (const z of [lot.z0 + 3, lot.z1 - 3]) {
-    out.push({ x: lot.x0 - 0.6, z, rot: 0 });
-    out.push({ x: lot.x1 + 1, z, rot: Math.PI });
-  }
   // restoran va istek fabrikasi orasidagi xizmat yo‘li
   const ist = cfg.istekFactory.rect;
   const docks = cfg.istekFactory.docks;
@@ -278,7 +286,8 @@ function SiteFurniture() {
         const x = gx + s * gh;
         b.box('paintDark', [x, 1.4, nz(x)], [0.5, 2.8, 0.5]);
       }
-      b.box('aluDark', [gx - gh - 5, 1.1, nz(gx - gh - 5) + 0.6], [9, 1.8, 0.08]);
+      // surma darvoza sharq tomonga ochiladi — g‘arbdagi IMG toshi yo‘ldan ko‘rinib turadi
+      b.box('aluDark', [gx + gh + 5, 1.1, nz(gx + gh + 5) + 0.6], [9, 1.8, 0.08]);
       // shlagbaumlar: kirish (g‘arbiy) va chiqish (sharqiy) bo‘laklari
       for (const bx of [gx - gh + 1.2, gx + gh - 1.2]) {
         const bz = nz(bx) + 4;
@@ -383,11 +392,6 @@ export function parkedCarLayout(): ParkedCar[] {
       if (next() % 3 === 0) continue;
       out.push({ x: x + (s % 2 ? 0.05 : -0.07), z: r.z + ((s % 4) - 1.5) * 0.12, rot: r.rot + ((s % 3) - 1) * 0.03, c: pick(x), v: s % 4 === 1 ? 'suv' : 'sedan' });
     }
-  // restoran mehmonlari turargohi (bo‘sh maydon) — kam band
-  for (const st of restaurantLotStalls()) {
-    if (next() % 5 > 1) continue;
-    out.push({ x: st.x + (s % 2 ? 0.06 : -0.05), z: st.z, rot: st.rot + ((s % 3) - 1) * 0.025, c: pick(st.x), v: s % 3 === 0 ? 'suv' : 'sedan' });
-  }
   return out;
 }
 
@@ -458,6 +462,7 @@ export function Landscape() {
     <group name="Landscape">
       {visible && <InstancedTrees items={items} />}
       <SiteFurniture />
+      <EntranceStone />
       <ParkedCars />
     </group>
   );

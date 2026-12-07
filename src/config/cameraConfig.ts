@@ -1,9 +1,11 @@
 import type { CameraPreset } from '../state/store';
 import { factoryConfig } from './factoryConfig';
+import { entranceStone } from '../lib/siteLayout';
 
 /** Restoran ko‘rinishlari restoran joylashuviga bog‘langan (restoran g‘arbiy chegarasi = RX) */
 const RX = factoryConfig.neighborBuildings[0].rect.x0;
 const IR = factoryConfig.istekFactory.rect;
+const ST = entranceStone();
 
 /**
  * Kamera ko‘rinishlari: pozitsiya va qarash nuqtasi (metr).
@@ -32,6 +34,8 @@ export const cameraConfig: {
     /** Restoran 2-qavat: 1-VIP zal (banket stoli) */
     restaurantVip: { position: [RX + 16, 7.1, 28.2], target: [RX + 8.5, 5.6, 33.4], label: 'Restoran — VIP zal' },
     /** istek rom fabrikasi: bo‘sh maydon tomondan, shishali ma’muriy blok va sex */
+    /** darvoza ichkarisidagi IMG logotipli tosh: yo‘l bo‘yidagi trotuardan, logotipli yuzasiga qarab */
+    entrance: { position: [ST.x + 2.5, 4.6, ST.fenceZ - 7.5], target: [ST.x + 0.2, 1.0, ST.z], label: 'Kirish toshi' },
     istek: { position: [IR.x0 - 22, 22, IR.z0 - 48], target: [IR.x0 + 38, 3, IR.z0 + 12], label: 'istek fabrikasi' },
   },
   top: { center: [65, 0, 38], extent: [250, 235] },

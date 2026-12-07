@@ -1,43 +1,21 @@
 import { factoryConfig } from '../config/factoryConfig';
 
+import { siteNorthZ } from './layout';
+
 /**
- * Zavod va restoran orasidagi bo‘sh maydon (restoran mehmonlari avtoturargohi) rejasi.
- * Maydonning o‘lchami restoran bilan bir xil — kelajakda shu joyga yana bitta restoran sig‘adi.
- * Ikki qator perpendikulyar turargoh joylari (2.5 × 5 m), o‘rtada 7 m harakat yo‘lagi.
+ * Kirish-chiqish darvozasi ichkarisidagi IMG logotipli katta tosh.
+ * Darvozaning g‘arbiy (kirish) bo‘lagi yonida, to‘siqdan ~4 m ichkarida; logotipli
+ * silliq yuzasi shimolga — yo‘l va kirib kelayotgan transport tomonga qaragan.
  */
-export const STALL_W = 2.5;
-export const STALL_D = 5;
-
-export function restaurantLotLayout(cfg = factoryConfig) {
-  const r = cfg.restaurantLot;
-  const aisle = 7;
-  const margin = 1.0;
-  const n = Math.floor((r.x1 - r.x0 - 2 * margin) / STALL_W);
-  const x0 = (r.x0 + r.x1) / 2 - (n * STALL_W) / 2;
-  const rowA = { z0: r.z0 + 1.2, z1: r.z0 + 1.2 + STALL_D };
-  const rowB = { z0: rowA.z1 + aisle, z1: rowA.z1 + aisle + STALL_D };
-  return { rect: r, n, x0, rowA, rowB, aisle };
-}
-
-export interface Stall {
-  x: number;
-  z: number;
-  /** avtomobil yo‘nalishi (yaw): lokal +x oldinga */
-  rot: number;
-  accessible: boolean;
-}
-
-export function restaurantLotStalls(cfg = factoryConfig): Stall[] {
-  const L = restaurantLotLayout(cfg);
-  const out: Stall[] = [];
-  for (let i = 0; i < L.n; i++) {
-    const x = L.x0 + STALL_W * (i + 0.5);
-    // restoran tomondagi oxirgi ikki joy — nogironlar uchun
-    const accessible = i >= L.n - 2;
-    out.push({ x, z: (L.rowA.z0 + L.rowA.z1) / 2, rot: -Math.PI / 2, accessible });
-    out.push({ x, z: (L.rowB.z0 + L.rowB.z1) / 2, rot: Math.PI / 2, accessible });
-  }
-  return out;
+export function entranceStone(cfg = factoryConfig) {
+  const gx = cfg.site.entryGateX;
+  const gh = cfg.site.gateWidth / 2 + 1.5;
+  const x = gx - gh - 5;
+  const fenceZ = siteNorthZ(x, cfg);
+  // to‘siq yo‘nalishi (yo‘lga parallel) bo‘yicha burilish
+  const slope = (siteNorthZ(x + 1, cfg) - siteNorthZ(x - 1, cfg)) / 2;
+  const rotY = Math.atan2(slope, -1);
+  return { x, z: fenceZ + 4.4, rotY, length: 7.2, height: 2.7, depth: 2.3, fenceZ };
 }
 
 /** istek fabrikasi qismlari: ma’muriy blok va ishlab chiqarish sexi */

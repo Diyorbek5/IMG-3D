@@ -632,6 +632,44 @@ export function logoTexture(dark = false) {
   });
 }
 
+/** Granit: kulrang asosda qora, oq va pushti-jigarrang donachalar (tabiiy tosh) */
+export function graniteTexture(polished = false) {
+  return cached(`granite-${polished}`, () => {
+    const n = 512;
+    const c = makeCanvas(n, n);
+    const ctx = c.getContext('2d')!;
+    seed = polished ? 4242 : 911;
+    ctx.fillStyle = polished ? '#1c1d20' : '#77736e';
+    ctx.fillRect(0, 0, n, n);
+    // katta dog‘lar (tosh rangining notekisligi)
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * n;
+      const y = rnd() * n;
+      const r = 20 + rnd() * 70;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const tone = polished ? `rgba(${40 + rnd() * 20},${40 + rnd() * 20},${45 + rnd() * 20},0.35)` : rnd() > 0.5 ? 'rgba(60,56,54,0.28)' : 'rgba(150,140,130,0.25)';
+      g.addColorStop(0, tone);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // donachalar
+    const cols = polished ? ['#0a0a0b', '#2e2f33', '#45474d', '#64666c'] : ['#4a4744', '#5a5653', '#8e8983', '#9d978f', '#7d6c64', '#68625d'];
+    for (let i = 0; i < 9000; i++) {
+      ctx.fillStyle = cols[Math.floor(rnd() * cols.length)];
+      const s = 0.6 + rnd() * (polished ? 1.8 : 2.0);
+      ctx.beginPath();
+      ctx.ellipse(rnd() * n, rnd() * n, s, s * (0.5 + rnd() * 0.6), rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  });
+}
+
 /** Yozuvli taxta (bino nomlari) */
 export function signTexture(text: string, opts: { bg?: string; fg?: string; w?: number; h?: number; weight?: number } = {}) {
   return cached(`sign-${text}-${opts.bg}-${opts.fg}`, () => {

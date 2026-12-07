@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { factoryConfig, type Rect } from '../config/factoryConfig';
-import { restaurantLotStalls } from '../lib/siteLayout';
+import { entranceStone } from '../lib/siteLayout';
 import { getEntities } from '../lib/entities';
 import { restaurantLayout, RESTAURANT_ID } from '../lib/restaurant';
 import { buildRestaurant } from '../scene/restaurant/restaurantBuilders';
@@ -21,10 +21,27 @@ describe('hudud rejasi: bo‘sh maydon, restoran va istek fabrikasi', () => {
     expect(lot.z1 - lot.z0).toBeGreaterThanOrEqual(R.D);
   });
 
-  it('bo‘sh maydonda bino yo‘q; turargoh joylari maydon ichida', () => {
+  it('bo‘sh maydonda bino ham, turargoh ham yo‘q', () => {
     for (const nb of factoryConfig.neighborBuildings) expect(overlap(nb.rect, lot)).toBe(false);
     expect(overlap(ist, lot)).toBe(false);
-    for (const s of restaurantLotStalls()) expect(s.x > lot.x0 && s.x < lot.x1 && s.z > lot.z0 && s.z < lot.z1).toBe(true);
+    expect(overlap(factoryConfig.site.parking, lot)).toBe(false);
+  });
+
+  it('IMG logotipli tosh darvoza ichkarisida, kirish yo‘li va KPP ga tegmaydi', () => {
+    const st = entranceStone();
+    const gx = factoryConfig.site.entryGateX;
+    const gw = factoryConfig.site.gateWidth / 2;
+    // to‘siqdan ichkarida (janubda), hovligacha
+    expect(st.z - st.depth / 2).toBeGreaterThan(st.fenceZ + 1.5);
+    expect(st.z + st.depth / 2).toBeLessThan(-factoryConfig.frontYard.depth - 5);
+    // kirish yo‘li asfaltiga chiqmaydi
+    expect(st.x + st.length / 2).toBeLessThan(gx - gw - 0.5);
+    // KPP budkasidan uzoqda
+    const kppX = gx - gw - 1.5 - 14;
+    expect(st.x - st.length / 2).toBeGreaterThan(kppX + 3);
+    // logotip yuzasi shimolga qaragan
+    expect(Math.cos(st.rotY)).toBeLessThan(-0.95);
+    expect(getEntities().some((e) => e.id === 'entrance-stone')).toBe(true);
   });
 
   it('istek fabrikasi — restoran va bo‘sh maydon ortida, uzun, zavodga tegmaydi', () => {

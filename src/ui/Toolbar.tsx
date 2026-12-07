@@ -16,6 +16,7 @@ const VIEWS: { id: CameraPreset; label: string; icon: ComponentType; key: string
   { id: 'restaurantHall', label: 'Restoran zali', icon: Icon.interior, key: '0' },
   { id: 'restaurantVip', label: 'VIP zal', icon: Icon.interior, key: '-' },
   { id: 'istek', label: 'istek fabrikasi', icon: Icon.iso, key: '=' },
+  { id: 'entrance', label: 'Kirish toshi', icon: Icon.front, key: 'k' },
 ];
 
 export function toggleFullscreen() {

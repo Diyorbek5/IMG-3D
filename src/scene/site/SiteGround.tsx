@@ -7,7 +7,6 @@ import { getMaterials } from '../../three/materials';
 import { Built, Selectable } from '../common/Built';
 import { polygonGeometry } from './RoadNetwork';
 import { animationConfig } from '../../config/animationConfig';
-import { restaurantLotLayout, restaurantLotStalls, STALL_W } from '../../lib/siteLayout';
 
 /** Dunyo-metr UV bilan gorizontal tekislik */
 function groundPlane(w: number, d: number, cx: number, cz: number, y: number) {
@@ -87,38 +86,10 @@ export function SiteGround() {
     b.boxMinMax('curb', rr.x1, 0, rr.z0 - 0.2, rr.x1 + 2, 0.12, rr.z1 + 1.5);
     b.boxMinMax('curb', rr.x0 - 2, 0, rr.z1, rr.x1 + 2, 0.12, rr.z1 + 1.5);
 
-    /* ---- bo‘sh maydon: restoran mehmonlari avtoturargohi (o‘rtasi bo‘sh) ---- */
+    /* ---- bo‘sh maydon: hech narsa yo‘q, faqat janubiy chekkada bordyur ---- */
     {
-      const LL = restaurantLotLayout();
-      const lr = LL.rect;
-      // chegara bordyurlari
+      const lr = cfg.restaurantLot;
       b.boxMinMax('curb', lr.x0, 0, lr.z1 - 0.25, lr.x1, 0.15, lr.z1);
-      b.boxMinMax('curb', lr.x0, 0, lr.z0 + 0.0, lr.x0 + 0.25, 0.15, lr.z1);
-      // joylar chiziqlari
-      for (const row of [LL.rowA, LL.rowB]) {
-        for (let i = 0; i <= LL.n; i++) {
-          const x = LL.x0 + i * STALL_W;
-          b.boxMinMax('markingWhite', x - 0.06, yA + 0.002, row.z0, x + 0.06, yA + 0.006, row.z1);
-        }
-      }
-      // g‘ildirak to‘xtatgichlari
-      for (const st of restaurantLotStalls()) {
-        const zStop = st.rot < 0 ? LL.rowA.z0 + 0.6 : LL.rowB.z1 - 0.6;
-        b.boxMinMax('concreteDark', st.x - 0.8, 0, zStop - 0.08, st.x + 0.8, 0.12, zStop + 0.08);
-        if (st.accessible) {
-          const row = st.rot < 0 ? LL.rowA : LL.rowB;
-          b.boxMinMax('markingBlue', st.x - 1.15, yA + 0.003, row.z0 + 0.1, st.x + 1.15, yA + 0.005, row.z1 - 0.1);
-        }
-      }
-      // harakat yo‘nalishi strelkalari (yo‘lak o‘rtasida, ingichka)
-      const az = (LL.rowA.z1 + LL.rowB.z0) / 2;
-      for (let x = lr.x0 + 8; x < lr.x1 - 4; x += 12) {
-        b.boxMinMax('markingWhite', x - 1.2, yA + 0.002, az - 0.08, x + 0.6, yA + 0.006, az + 0.08);
-        b.add('markingWhite', new THREE.BoxGeometry(0.9, 0.004, 0.14), [x + 0.75, yA + 0.004, az - 0.25], [0, -0.7, 0]);
-        b.add('markingWhite', new THREE.BoxGeometry(0.9, 0.004, 0.14), [x + 0.75, yA + 0.004, az + 0.25], [0, 0.7, 0]);
-      }
-      // piyodalar o‘tish joyi: turargohdan restoran kirishiga
-      for (let z = LL.rowA.z0; z < LL.rowB.z1; z += 0.9) b.boxMinMax('markingWhite', lr.x1 - 0.1, yA + 0.002, z, lr.x1 + 1.9, yA + 0.006, z + 0.45);
     }
 
     /* ---- istek fabrikasi doklari oldidagi sariq xavfsizlik chiziqlari ---- */

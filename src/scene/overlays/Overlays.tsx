@@ -93,7 +93,7 @@ export function ZoneLabels() {
       const I = istekLayout();
       out.push({ id: I.id, text: 'istek — rom fabrikasi', pos: [(I.rect.x0 + I.rect.x1) / 2, I.officeHeight + 3, (I.rect.z0 + I.rect.z1) / 2], kind: 'major' });
       const lot = c.restaurantLot;
-      out.push({ id: 'restaurant-lot', text: 'Bo‘sh maydon (turargoh)', pos: [(lot.x0 + lot.x1) / 2, 2, (lot.z0 + lot.z1) / 2], kind: 'minor' });
+      out.push({ id: 'restaurant-lot', text: 'Bo‘sh maydon', pos: [(lot.x0 + lot.x1) / 2, 2, (lot.z0 + lot.z1) / 2], kind: 'minor' });
     }
     for (const m of c.rearRooms) {
       const r = segs[segs.length - 1];

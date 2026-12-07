@@ -1,7 +1,7 @@
 import { equipmentConfig } from '../config/equipmentConfig';
 import { factoryConfig, type ValueStatus } from '../config/factoryConfig';
 import { computeLineLayout, FLOOR_Y } from './lineLayout';
-import { istekLayout, restaurantLotStalls } from './siteLayout';
+import { entranceStone, istekLayout } from './siteLayout';
 import { restaurantLayout, RESTAURANT_ID } from './restaurant';
 import { frontYardRect, getSegments, HALF_W, rollerDoors, showroomRect } from './layout';
 
@@ -199,8 +199,8 @@ export function getEntities(): Entity[] {
     out.push({
       id: 'restaurant-lot',
       kind: 'site',
-      name: 'Bo‘sh maydon (mehmonlar avtoturargohi)',
-      description: `Zavod va restoran orasidagi bo‘sh joy: o‘lchami restoran bilan bir xil — yana bitta restoran sig‘adi. Hozircha bino yo‘q, oddiy asfalt maydon mehmonlar avtoturargohi sifatida belgilangan (${restaurantLotStalls(cfg).length} ta joy, ulardan 4 tasi nogironlar uchun), o‘rtasi bo‘sh.`,
+      name: 'Bo‘sh maydon',
+      description: 'Zavod va restoran orasidagi bo‘sh joy: o‘lchami restoran bilan bir xil — kelajakda yana bitta restoran sig‘adi. Hozircha bino ham, turargoh ham yo‘q — oddiy asfalt maydon.',
       dims: { length: lot.z1 - lot.z0, width: lot.x1 - lot.x0, height: 0, status: 'confirmed' },
       bounds: { min: [lot.x0, 0, lot.z0], max: [lot.x1, 0.5, lot.z1] },
       group: 'Tashqi hudud',
@@ -256,6 +256,20 @@ export function getEntities(): Entity[] {
     nextId: 'front-yard',
     group: 'Tashqi hudud',
   });
+  {
+    const st = entranceStone(cfg);
+    out.push({
+      id: 'entrance-stone',
+      kind: 'site',
+      name: 'IMG logotipli kirish toshi',
+      description:
+        'Kirish-chiqish darvozasining ichkari tomonida, kirish bo‘lagi yonidagi katta tabiiy granit tosh. Shimolga — yo‘l va kirib kelayotgan transportga qaragan yuzasi silliqlangan, unda iMG MIRROR & GLASS logotipi. Atrofida shag‘alli gulzor, butalar va kechasi tosh yuzini yorituvchi yer chiroqlari.',
+      dims: { length: st.depth, width: st.length, height: st.height, status: 'estimated', note: 'Tosh o‘lchami konseptual; joylashuvi darvoza o‘qiga bog‘langan.' },
+      bounds: { min: [st.x - st.length / 2 - 1, 0, st.z - st.depth / 2 - 1], max: [st.x + st.length / 2 + 1, st.height, st.z + st.depth / 2 + 1] },
+      nextId: 'site-gate',
+      group: 'Tashqi hudud',
+    });
+  }
   const pk = cfg.site.parking;
   out.push({
     id: 'parking',

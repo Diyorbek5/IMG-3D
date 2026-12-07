@@ -5,10 +5,7 @@ import { buildPeople, samplePerson, type PersonDef } from '../../lib/people';
 import { simClock, useStore } from '../../state/store';
 import { buildHuman, createSkeleton } from './humanGeometry';
 import { applyPose } from './pose';
-
-let material: THREE.MeshStandardMaterial | null = null;
-/** Barcha odamlar uchun bitta material (ranglar vertex rangida) */
-const humanMaterial = () => (material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.6 }));
+import { humanMaterial } from './humanMaterial';
 
 function Person({ def, shadows }: { def: PersonDef; shadows: boolean }) {
   const group = useRef<THREE.Group>(null);

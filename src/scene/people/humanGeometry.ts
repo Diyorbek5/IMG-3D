@@ -144,8 +144,49 @@ interface Ring {
   axis?: 'y' | 'z';
 }
 
+const cr = (p0: number, p1: number, p2: number, p3: number, t: number) =>
+  0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+
+function lerpW(a: W, b: W, t: number): W {
+  const map = new Map<number, number>();
+  for (const [i, v] of a) map.set(i, (map.get(i) ?? 0) + v * (1 - t));
+  for (const [i, v] of b) map.set(i, (map.get(i) ?? 0) + v * t);
+  return [...map.entries()];
+}
+
+/**
+ * Halqalar orasiga Catmull-Rom egri chizig‘i bo‘yicha oraliq halqalar qo‘shadi —
+ * qo‘l, oyoq va gavda profili sinmasdan silliq o‘zgaradi (mushaklar, bo‘g‘imlar).
+ */
+function refine(rings: Ring[], sub: number): Ring[] {
+  if (sub <= 0 || rings.length < 2) return rings;
+  const out: Ring[] = [];
+  const at = (i: number) => rings[Math.max(0, Math.min(rings.length - 1, i))];
+  for (let i = 0; i < rings.length - 1; i++) {
+    const r0 = at(i - 1);
+    const r1 = at(i);
+    const r2 = at(i + 1);
+    const r3 = at(i + 2);
+    out.push(r1);
+    for (let k = 1; k <= sub; k++) {
+      const t = k / (sub + 1);
+      out.push({
+        c: [cr(r0.c[0], r1.c[0], r2.c[0], r3.c[0], t), cr(r0.c[1], r1.c[1], r2.c[1], r3.c[1], t), cr(r0.c[2], r1.c[2], r2.c[2], r3.c[2], t)],
+        ru: Math.max(0.002, cr(r0.ru, r1.ru, r2.ru, r3.ru, t)),
+        rv: Math.max(0.002, cr(r0.rv, r1.rv, r2.rv, r3.rv, t)),
+        col: r2.col,
+        w: lerpW(r1.w, r2.w, t),
+        axis: r1.axis,
+      });
+    }
+  }
+  out.push(rings[rings.length - 1]);
+  return out;
+}
+
 /** Halqalar ketma-ketligidan silliq naycha (rang o‘zgarganda chegara halqasi takrorlanadi) */
-function tube(m: Mesher, rings: Ring[], n: number, capStart = true, capEnd = true) {
+function tube(m: Mesher, ringsIn: Ring[], n: number, capStart = true, capEnd = true, sub = 2) {
+  const rings = refine(ringsIn, sub);
   const rows: number[][] = [];
   const centers: V3[] = [];
   const pushRing = (r: Ring) => {
@@ -270,7 +311,7 @@ export function buildHuman(look: HumanLook): HumanAsset {
   const sleeve = hex(look.coat ?? look.sleeve ?? look.top);
   const bottom = hex(look.bottom);
   const shoes = hex(look.shoes);
-  const N = 12;
+  const N = 18;
   const fem = look.female;
 
   /* ---- oyoqlar (shim yoki yubka ostida teri) ---- */
@@ -304,8 +345,11 @@ export function buildHuman(look: HumanLook): HumanAsset {
         { c: [x, 0.045, 0.13 * sz], ru: 0.048, rv: 0.04, col: shoes, w: [[ft, 1]], axis: 'z' },
         { c: [x, 0.035, 0.175 * sz], ru: 0.034, rv: 0.026, col: shoes, w: [[ft, 1]], axis: 'z' },
       ],
-      10,
+      14,
     );
+    // taglik (rezina) va poshna
+    box(m, [x, 0.009, 0.045 * sz], [0.098, 0.018, 0.255 * sz], mix(shoes, [0.02, 0.02, 0.02], 0.6), [[ft, 1]]);
+    box(m, [x, 0.022, -0.07 * sz], [0.08, 0.03, 0.07], mix(shoes, [0.02, 0.02, 0.02], 0.6), [[ft, 1]]);
   }
 
   /* ---- yubka ---- */
@@ -345,11 +389,11 @@ export function buildHuman(look: HumanLook): HumanAsset {
     { c: [0, 1.455, -0.004], ru: (0.165 - 0.016 * female) * bw, rv: 0.095 * bw, col: top, w: [[B.chest, 1]] },
     { c: [0, 1.49, -0.008], ru: 0.085, rv: 0.065, col: top, w: [[B.chest, 0.7], [B.neck, 0.3]] },
   ];
-  tube(m, torso, N + 2, true, true);
+  tube(m, torso, N + 4, true, true);
   // yelka (deltasimon) — qo‘l bilan gavdani silliq ulaydi
   for (const side of [1, -1]) {
     const ua = side > 0 ? B.upperArmL : B.upperArmR;
-    ellipsoid(m, [0.165 * side * bw, 1.418, -0.004], [0.056 * bw, 0.05, 0.06], sleeve, [[ua, 0.5], [B.chest, 0.5]], { nLon: 12, nLat: 7 });
+    ellipsoid(m, [0.17 * side * bw, 1.425, -0.003], [0.06 * bw, 0.048, 0.062], sleeve, [[ua, 0.5], [B.chest, 0.5]], { nLon: 16, nLat: 10 });
   }
 
   /* ---- jilet (ko‘rinadigan signal jilet) ---- */
@@ -357,19 +401,21 @@ export function buildHuman(look: HumanLook): HumanAsset {
     const vc = hex(look.vest.color);
     const st = hex(look.vest.stripe);
     const k = 1.06;
+    // gavda profiliga mos (ayollarda ko‘krak/bel farqi hisobga olinadi)
+    const fu = (v: number, d = 0) => (v + d * female) * bw * k;
     const rings: Ring[] = [
-      { c: [0, 1.0, -0.003], ru: 0.166 * bw * k, rv: 0.114 * bw * k, col: vc, w: [[B.hips, 1]] },
-      { c: [0, 1.07, 0], ru: 0.151 * bw * k, rv: 0.105 * bw * k, col: vc, w: [[B.spine, 0.7], [B.hips, 0.3]] },
-      { c: [0, 1.12, 0.002], ru: 0.15 * bw * k, rv: 0.104 * bw * k, col: st, w: [[B.spine, 1]] },
-      { c: [0, 1.15, 0.003], ru: 0.15 * bw * k, rv: 0.104 * bw * k, col: st, w: [[B.spine, 1]] },
-      { c: [0, 1.16, 0.004], ru: 0.151 * bw * k, rv: 0.105 * bw * k, col: vc, w: [[B.spine, 1]] },
-      { c: [0, 1.25, 0.008], ru: 0.159 * bw * k, rv: 0.111 * bw * k, col: vc, w: [[B.spine, 0.45], [B.chest, 0.55]] },
-      { c: [0, 1.3, 0.009], ru: 0.166 * bw * k, rv: 0.115 * bw * k, col: st, w: [[B.chest, 1]] },
-      { c: [0, 1.33, 0.01], ru: 0.172 * bw * k, rv: 0.118 * bw * k, col: st, w: [[B.chest, 1]] },
-      { c: [0, 1.34, 0.01], ru: 0.174 * bw * k, rv: 0.118 * bw * k, col: vc, w: [[B.chest, 1]] },
-      { c: [0, 1.43, 0.0], ru: 0.17 * bw * k, rv: 0.106 * bw * k, col: vc, w: [[B.chest, 1]] },
+      { c: [0, 1.0, -0.003], ru: fu(0.166, 0.012), rv: fu(0.114), col: vc, w: [[B.hips, 1]] },
+      { c: [0, 1.07, 0], ru: fu(0.151, -0.01), rv: fu(0.105), col: vc, w: [[B.spine, 0.7], [B.hips, 0.3]] },
+      { c: [0, 1.12, 0.002], ru: fu(0.15, -0.012), rv: fu(0.104), col: st, w: [[B.spine, 1]] },
+      { c: [0, 1.15, 0.003], ru: fu(0.15, -0.012), rv: fu(0.104, 0.004), col: st, w: [[B.spine, 1]] },
+      { c: [0, 1.16, 0.004], ru: fu(0.151, -0.012), rv: fu(0.105, 0.005), col: vc, w: [[B.spine, 1]] },
+      { c: [0, 1.25, 0.008], ru: fu(0.159), rv: fu(0.111, 0.013), col: vc, w: [[B.spine, 0.45], [B.chest, 0.55]] },
+      { c: [0, 1.3, 0.009], ru: fu(0.166, -0.006), rv: fu(0.115, 0.012), col: st, w: [[B.chest, 1]] },
+      { c: [0, 1.33, 0.01], ru: fu(0.172, -0.01), rv: fu(0.118, 0.011), col: st, w: [[B.chest, 1]] },
+      { c: [0, 1.34, 0.01], ru: fu(0.174, -0.011), rv: fu(0.118, 0.011), col: vc, w: [[B.chest, 1]] },
+      { c: [0, 1.43, 0.0], ru: fu(0.17, -0.016), rv: fu(0.106), col: vc, w: [[B.chest, 1]] },
     ];
-    tube(m, rings, N + 2, false, false);
+    tube(m, rings, N + 4, false, false);
   }
 
   /* ---- xalat yoki fartuk (pastki etak) ---- */
@@ -389,11 +435,11 @@ export function buildHuman(look: HumanLook): HumanAsset {
   }
   if (look.apron) {
     const ac = hex(look.apron);
-    box(m, [0, 0.92, 0.112 * bw], [0.27 * bw, 0.5, 0.012], ac, [[B.hips, 1]]);
-    box(m, [0, 1.25, 0.121 * bw], [0.22 * bw, 0.28, 0.012], ac, [[B.chest, 0.6], [B.spine, 0.4]]);
+    box(m, [0, 0.92, (0.119 + 0.004 * female) * bw], [0.27 * bw, 0.5, 0.012], ac, [[B.hips, 1]]);
+    box(m, [0, 1.25, (0.124 + 0.018 * female) * bw], [0.22 * bw, 0.28, 0.012], ac, [[B.chest, 0.6], [B.spine, 0.4]]);
   }
-  if (look.tie) box(m, [0, 1.3, 0.122 * bw], [0.035, 0.26, 0.01], hex(look.tie), [[B.chest, 1]]);
-  if (look.badge) box(m, [0.07 * bw, 1.36, 0.122 * bw], [0.05, 0.03, 0.008], hex(look.badge), [[B.chest, 1]]);
+  if (look.tie) box(m, [0, 1.3, (0.124 + 0.016 * female) * bw], [0.035, 0.26, 0.01], hex(look.tie), [[B.chest, 1]]);
+  if (look.badge) box(m, [0.07 * bw, 1.36, (0.124 + 0.014 * female) * bw], [0.05, 0.03, 0.008], hex(look.badge), [[B.chest, 1]]);
 
   /* ---- qo‘llar ---- */
   for (const side of [1, -1]) {
@@ -405,6 +451,9 @@ export function buildHuman(look: HumanLook): HumanAsset {
     const sleeveEnd = look.shortSleeves ? 1.22 : 0.92;
     const armCol = (y: number) => (y >= sleeveEnd ? sleeve : skin);
     const rings: Ring[] = [
+      // yelka gumbazi: qo‘l naychasi yuqorida yumaloq yopiladi
+      { c: [x(0.18 * bw), 1.468, -0.002], ru: 0.022 * a * bw, rv: 0.026 * a * bw, col: armCol(1.43), w: [[ua, 0.6], [B.chest, 0.4]] },
+      { c: [x(0.184 * bw), 1.455, -0.001], ru: 0.045 * a * bw, rv: 0.05 * a * bw, col: armCol(1.43), w: [[ua, 0.7], [B.chest, 0.3]] },
       { c: [x(0.186 * bw), 1.43, 0], ru: 0.054 * a * bw, rv: 0.058 * a * bw, col: armCol(1.43), w: [[ua, 0.8], [B.chest, 0.2]] },
       { c: [x(0.19 * bw), 1.35, -0.004], ru: 0.05 * a * bw, rv: 0.053 * a * bw, col: armCol(1.35), w: [[ua, 1]] },
       { c: [x(0.196 * bw), 1.24, -0.006], ru: 0.044 * a * bw, rv: 0.046 * a * bw, col: armCol(1.24), w: [[ua, 1]] },
@@ -416,11 +465,20 @@ export function buildHuman(look: HumanLook): HumanAsset {
       { c: [x(0.208 * bw), 0.98, 0.003], ru: 0.033 * a, rv: 0.035 * a, col: armCol(0.98), w: [[fa, 1]] },
       { c: [x(0.212 * bw), 0.91, 0.008], ru: 0.026 * a, rv: 0.03 * a, col: armCol(0.91), w: [[fa, 0.7], [hd, 0.3]] },
     ];
-    tube(m, rings, 10, false, true);
+    tube(m, rings, 14, true, true);
     // kaft (barmoqlar yig‘ilgan) va bosh barmoq
     const hc = look.gloves ? hex(look.gloves) : skin;
-    ellipsoid(m, [x(0.214 * bw), 0.835, 0.014], [0.024 * a, 0.062 * a, 0.042 * a], hc, [[hd, 1]], { nLon: 10, nLat: 6 });
-    ellipsoid(m, [x(0.202 * bw), 0.86, 0.045], [0.012, 0.03, 0.013], hc, [[hd, 1]], { nLon: 6, nLat: 4 });
+    // kaft, to‘rtta barmoq (o‘rta barmoq uzunroq) va bosh barmoq
+    ellipsoid(m, [x(0.213 * bw), 0.862, 0.012], [0.022 * a, 0.05 * a, 0.04 * a], hc, [[hd, 1]], { nLon: 12, nLat: 8 });
+    const fingers: [number, number][] = [
+      [-0.024, 0.028],
+      [-0.008, 0.034],
+      [0.008, 0.036],
+      [0.024, 0.032],
+    ];
+    for (const [dz, len] of fingers)
+      ellipsoid(m, [x(0.214 * bw), 0.818 - len * 0.45, 0.013 + dz * a], [0.0105 * a, len * a, 0.0095 * a], hc, [[hd, 1]], { nLon: 8, nLat: 6 });
+    ellipsoid(m, [x(0.203 * bw), 0.853, 0.047], [0.011, 0.03, 0.012], hc, [[hd, 1]], { nLon: 8, nLat: 6 });
   }
   if (look.tablet) box(m, [-0.214 * bw, 0.8, 0.05], [0.012, 0.2, 0.15], [0.04, 0.045, 0.05], [[B.handR, 1]]);
 
@@ -432,46 +490,90 @@ export function buildHuman(look: HumanLook): HumanAsset {
       { c: [0, 1.53, 0.0], ru: 0.047 * (fem ? 0.9 : 1), rv: 0.05, col: skin, w: [[B.neck, 1]] },
       { c: [0, 1.585, 0.005], ru: 0.048, rv: 0.05, col: skin, w: [[B.head, 0.7], [B.neck, 0.3]] },
     ],
-    10,
+    14,
     false,
     false,
   );
+  // ko‘ylak / kurtka yoqasi
+  if (!look.vest || look.coat)
+    tube(
+      m,
+      [
+        { c: [0, 1.468, -0.006], ru: 0.08 * bw, rv: 0.066, col: top, w: [[B.chest, 0.8], [B.neck, 0.2]] },
+        { c: [0, 1.5, -0.004], ru: 0.062, rv: 0.062, col: top, w: [[B.neck, 0.6], [B.chest, 0.4]] },
+        { c: [0, 1.52, -0.006], ru: 0.059, rv: 0.06, col: top, w: [[B.neck, 1]] },
+      ],
+      16,
+      false,
+      false,
+      1,
+    );
   const hc: V3 = [0, 1.655, 0.012];
   const hr: V3 = [0.077 * (fem ? 0.95 : 1), 0.108 * (fem ? 0.97 : 1), 0.094];
   // bosh: pastki qismi (jag‘) toraytirilgan, iyak oldinga
   ellipsoid(m, hc, hr, skin, [[B.head, 1]], {
-    nLon: 14,
-    nLat: 10,
+    nLon: 24,
+    nLat: 16,
     shape: (lat) => {
       const t = Math.max(0, (lat - Math.PI * 0.55) / (Math.PI * 0.45));
       return [1 - 0.28 * t, 1 - 0.12 * t, 0.06 * t];
     },
   });
-  // burun, quloqlar, lablar, ko‘zlar, qoshlar
-  ellipsoid(m, [0, hc[1] - 0.012, hc[2] + 0.088], [0.013, 0.024, 0.02], skinDark, [[B.head, 1]], { nLon: 8, nLat: 5 });
-  for (const sx of [1, -1]) ellipsoid(m, [sx * (hr[0] + 0.002), hc[1] - 0.005, hc[2] - 0.005], [0.011, 0.026, 0.018], skinDark, [[B.head, 1]], { nLon: 6, nLat: 4 });
-  ellipsoid(m, [0, hc[1] - 0.058, hc[2] + 0.08], [0.021, 0.006, 0.008], mix(skin, [0.35, 0.05, 0.05], 0.35), [[B.head, 1]], { nLon: 8, nLat: 4 });
+  // burun (qirrasi va uchi), burun kataklari, quloqlar, lablar, ko‘zlar va qovoqlar, qoshlar
+  const lip = mix(skin, [0.45, 0.12, 0.12], 0.3);
+  ellipsoid(m, [0, hc[1] + 0.004, hc[2] + 0.083], [0.009, 0.03, 0.012], skin, [[B.head, 1]], { nLon: 10, nLat: 6 });
+  ellipsoid(m, [0, hc[1] - 0.016, hc[2] + 0.087], [0.0115, 0.0135, 0.0145], skin, [[B.head, 1]], { nLon: 12, nLat: 8 });
+  for (const sx of [1, -1]) ellipsoid(m, [sx * 0.0105, hc[1] - 0.025, hc[2] + 0.085], [0.0075, 0.0055, 0.0085], skinDark, [[B.head, 1]], { nLon: 8, nLat: 5 });
   for (const sx of [1, -1]) {
-    ellipsoid(m, [sx * 0.03, hc[1] + 0.012, hc[2] + 0.087], [0.013, 0.008, 0.006], [0.85, 0.85, 0.83], [[B.head, 1]], { nLon: 8, nLat: 4 });
-    ellipsoid(m, [sx * 0.03, hc[1] + 0.012, hc[2] + 0.093], [0.006, 0.006, 0.003], [0.02, 0.015, 0.012], [[B.head, 1]], { nLon: 6, nLat: 4 });
-    box(m, [sx * 0.031, hc[1] + 0.031, hc[2] + 0.09], [0.03, 0.006, 0.008], mix(hair, [0, 0, 0], 0.2), [[B.head, 1]]);
+    ellipsoid(m, [sx * (hr[0] + 0.002), hc[1] - 0.005, hc[2] - 0.005], [0.011, 0.027, 0.018], skin, [[B.head, 1]], { nLon: 10, nLat: 6 });
+    ellipsoid(m, [sx * (hr[0] + 0.006), hc[1] - 0.004, hc[2] - 0.003], [0.006, 0.018, 0.011], skinDark, [[B.head, 1]], { nLon: 8, nLat: 5 });
+  }
+  ellipsoid(m, [0, hc[1] - 0.052, hc[2] + 0.081], [0.02, 0.0055, 0.009], lip, [[B.head, 1]], { nLon: 12, nLat: 6 });
+  ellipsoid(m, [0, hc[1] - 0.061, hc[2] + 0.079], [0.018, 0.0065, 0.009], lip, [[B.head, 1]], { nLon: 12, nLat: 6 });
+  const sclera: RGB = [0.62, 0.6, 0.56];
+  const iris: RGB = look.female ? [0.06, 0.035, 0.02] : [0.05, 0.03, 0.018];
+  for (const sx of [1, -1]) {
+    ellipsoid(m, [sx * 0.03, hc[1] + 0.012, hc[2] + 0.085], [0.0125, 0.0065, 0.006], sclera, [[B.head, 1]], { nLon: 10, nLat: 6 });
+    ellipsoid(m, [sx * 0.03, hc[1] + 0.012, hc[2] + 0.0905], [0.0055, 0.0055, 0.0018], iris, [[B.head, 1]], { nLon: 10, nLat: 5 });
+    // yuqori va pastki qovoq (ko‘zni yarim yopib, tabiiy qarash beradi)
+    ellipsoid(m, [sx * 0.03, hc[1] + 0.0175, hc[2] + 0.086], [0.0145, 0.004, 0.0068], skinDark, [[B.head, 1]], { nLon: 10, nLat: 5 });
+    ellipsoid(m, [sx * 0.03, hc[1] + 0.006, hc[2] + 0.0855], [0.013, 0.0022, 0.006], skin, [[B.head, 1]], { nLon: 10, nLat: 4 });
+    // qosh: yoysimon, ikki bo‘lak
+    const brow = mix(hair, [0, 0, 0], 0.15);
+    ellipsoid(m, [sx * 0.022, hc[1] + 0.03, hc[2] + 0.089], [0.011, 0.0026, 0.004], brow, [[B.head, 1]], { nLon: 8, nLat: 4 });
+    ellipsoid(m, [sx * 0.04, hc[1] + 0.029, hc[2] + 0.084], [0.011, 0.0022, 0.004], brow, [[B.head, 1]], { nLon: 8, nLat: 4 });
+  }
+  // erkaklarning bir qismida soqol izi (qisqa soqol)
+  if (!look.female && look.hairStyle !== 'bald' && (look.skin.charCodeAt(2) + look.hair.charCodeAt(3)) % 3 === 0) {
+    ellipsoid(m, [0, hc[1] - 0.045, hc[2] + 0.02], [hr[0] * 0.86, hr[1] * 0.5, hr[2] * 0.82], mix(skin, hair, 0.55), [[B.head, 1]], {
+      nLon: 20,
+      nLat: 8,
+      latMax: () => Math.PI * 0.62,
+      flipY: true,
+    });
   }
 
   /* ---- soch ---- */
   if (look.hairStyle !== 'bald') {
-    const k: V3 = [hr[0] * 1.08, hr[1] * 1.04, hr[2] * 1.08];
+    const k: V3 = [hr[0] * 1.11, hr[1] * 1.06, hr[2] * 1.1];
     ellipsoid(m, [hc[0], hc[1] + 0.006, hc[2] - 0.004], k, hair, [[B.head, 1]], {
-      nLon: 14,
-      nLat: 7,
+      nLon: 24,
+      nLat: 12,
       // old tomonda peshona ochiq, orqada sochlar pastroq tushadi
       latMax: (lon) => {
         const back = (1 - Math.cos(lon)) / 2;
         return Math.PI * (0.36 + 0.3 * back + (look.hairStyle === 'long' ? 0.08 * back : 0));
       },
     });
-    if (look.hairStyle === 'long')
-      ellipsoid(m, [0, hc[1] - 0.09, hc[2] - 0.06], [0.085, 0.14, 0.05], hair, [[B.head, 0.6], [B.neck, 0.4]], { nLon: 12, nLat: 7 });
-    if (look.hairStyle === 'bun') ellipsoid(m, [0, hc[1] + 0.03, hc[2] - 0.105], [0.04, 0.04, 0.035], hair, [[B.head, 1]], { nLon: 8, nLat: 6 });
+    if (look.hairStyle === 'long') {
+      ellipsoid(m, [0, hc[1] - 0.09, hc[2] - 0.06], [0.085, 0.14, 0.05], hair, [[B.head, 0.6], [B.neck, 0.4]], { nLon: 16, nLat: 10 });
+      for (const sx of [1, -1]) ellipsoid(m, [sx * 0.07, hc[1] - 0.05, hc[2] - 0.01], [0.022, 0.1, 0.045], hair, [[B.head, 0.7], [B.neck, 0.3]], { nLon: 10, nLat: 8 });
+    }
+    if (look.hairStyle === 'bun') ellipsoid(m, [0, hc[1] + 0.03, hc[2] - 0.105], [0.04, 0.04, 0.035], hair, [[B.head, 1]], { nLon: 12, nLat: 8 });
+    // qisqa soch: tepada hajm, chakkalarda qisqartirilgan
+    if (look.hairStyle === 'short') {
+      ellipsoid(m, [0, hc[1] + 0.068, hc[2] + 0.012], [0.078, 0.05, 0.088], hair, [[B.head, 1]], { nLon: 16, nLat: 8, latMax: () => Math.PI * 0.55 });
+    }
   }
 
   /* ---- bosh kiyimlar ---- */
@@ -497,6 +599,25 @@ export function buildHuman(look: HumanLook): HumanAsset {
   const P = new Float32Array(m.pos.map((v) => v * s));
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.col), 3));
+  // yuza turi bo‘yicha g‘adir-budurlik: teri, soch, charm poyabzal, kaska, ko‘z — mato esa xira
+  {
+    const same = (c: RGB, i: number) => Math.abs(m.col[i] - c[0]) + Math.abs(m.col[i + 1] - c[1]) + Math.abs(m.col[i + 2] - c[2]) < 2e-4;
+    const helmet = look.helmet ? hex(look.helmet) : null;
+    const vest = look.vest ? hex(look.vest.color) : null;
+    const rough = new Float32Array(m.pos.length / 3);
+    for (let v = 0; v < rough.length; v++) {
+      const i = v * 3;
+      let r = 0.88;
+      if (same(skin, i) || same(skinDark, i)) r = 0.52;
+      else if (same(hair, i)) r = 0.58;
+      else if (same(shoes, i)) r = 0.32;
+      else if (helmet && same(helmet, i)) r = 0.28;
+      else if (vest && same(vest, i)) r = 0.6;
+      else if (same(sclera, i) || same(iris, i)) r = 0.15; // ko‘z — nam, yaltiroq
+      rough[v] = r;
+    }
+    g.setAttribute('rough', new THREE.BufferAttribute(rough, 1));
+  }
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(m.si, 4));
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(m.sw, 4));
   g.setIndex(m.idx);

@@ -5,6 +5,7 @@ import { Brand } from './ui/Brand';
 import { ErrorBoundary, hasWebGL } from './ui/ErrorBoundary';
 import { SidePanel } from './ui/SidePanel';
 import { toggleFullscreen, Toolbar, VIEW_KEYS } from './ui/Toolbar';
+import { WalkHud } from './ui/WalkHud';
 
 // 3D sahna alohida bo‘lakda yuklanadi — interfeys darhol ko‘rinadi
 const FactoryScene = lazy(() => import('./scene/FactoryScene').then((m) => ({ default: m.FactoryScene })));
@@ -34,7 +35,9 @@ function useShortcuts() {
         if (st.walkthrough) st.setWalkthrough(false);
         else st.select(null);
       } else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
-      else if (e.key === 'w' || e.key === 'W') st.setWalkthrough(!st.walkthrough);
+      // W — yurish rejimini yoqadi; rejim ichida W oldinga yurish tugmasi
+      else if ((e.key === 'w' || e.key === 'W' || e.code === 'KeyW') && !st.walkthrough) st.setWalkthrough(true);
+      else if (st.walkthrough && ['KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyW'].includes(e.code)) return;
       else {
         const v = VIEW_KEYS.find((k) => k.key === e.key);
         if (v) {
@@ -73,6 +76,7 @@ export default function App() {
       <Toolbar />
       <SidePanel />
       <AnimationBar />
+      <WalkHud />
       <Loader />
     </div>
   );

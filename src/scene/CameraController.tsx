@@ -6,6 +6,7 @@ import type CameraControlsImpl from 'camera-controls';
 import { cameraConfig } from '../config/cameraConfig';
 import { Path2D } from '../lib/motion';
 import { useStore, type CameraPreset } from '../state/store';
+import { notifyWalk, walkState } from '../state/walkState';
 import { forcedOpenDoors } from './building/RollerShutterDoors';
 
 /**
@@ -81,12 +82,177 @@ export function CameraController() {
         draggingSmoothTime={0.12}
         dollyToCursor
       />
-      {walkthrough && <Walkthrough controls={ref} />}
+      {walkthrough && (coarsePointer() ? <Walkthrough controls={ref} /> : <FreeWalk controls={ref} />)}
     </>
   );
 }
 
-/** Ichki hududlar bo‘ylab kamera sayri */
+const coarsePointer = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+
+
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyE']);
+
+/**
+ * Birinchi shaxs ko‘rinishida erkin yurish: WASD / strelkalar — yurish, sichqoncha — atrofga qarash
+ * (sahnani bosganda kursor qulflanadi), Shift — yugurish, Q/E — pastga/yuqoriga (qavatlar, tepadan qarash),
+ * g‘ildirak — tezlik. Harakat tezlanish va sekinlashish bilan silliq, yurganda bosh biroz chayqaladi.
+ */
+function FreeWalk({ controls }: { controls: React.RefObject<CameraControlsImpl | null> }) {
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const cfg = cameraConfig.walk;
+  const keys = useRef(new Set<string>());
+  const pos = useRef(new THREE.Vector3(...cfg.start));
+  const vel = useRef(new THREE.Vector3());
+  const view = useRef({ yaw: 0, pitch: 0 });
+  const bob = useRef(0);
+  const tmp = useMemo(() => ({ f: new THREE.Vector3(), r: new THREE.Vector3(), want: new THREE.Vector3(), look: new THREE.Vector3() }), []);
+
+  useEffect(() => {
+    const c = controls.current;
+    const el = gl.domElement;
+    const st = useStore.getState();
+    const prevRoofs = st.layers.roofs;
+    st.setLayer('roofs', true);
+    forcedOpenDoors.add('door-3');
+    // boshlanish: hovlida, zavodga qarab
+    pos.current.set(...cfg.start);
+    const d = new THREE.Vector3(...cfg.lookAt).sub(pos.current).normalize();
+    view.current.yaw = Math.atan2(-d.x, -d.z);
+    view.current.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
+    // kamera-controls cheklovlari yurishda yumshatiladi (yuqoriga qarash, yaqin masofa)
+    const prev = c ? { min: c.minDistance, maxPolar: c.maxPolarAngle } : null;
+    if (c) {
+      c.minDistance = 0.01;
+      c.maxPolarAngle = Math.PI - 0.01;
+    }
+    const prevFov = camera.fov;
+    const prevNear = camera.near;
+    camera.fov = cfg.fov;
+    camera.near = 0.15;
+    camera.updateProjectionMatrix();
+
+    let dragging = false;
+    const look = (dx: number, dy: number) => {
+      const v = view.current;
+      v.yaw -= dx * 0.0021;
+      v.pitch = THREE.MathUtils.clamp(v.pitch - dy * 0.0021, -1.45, 1.45);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      dragging = true;
+      if (document.pointerLockElement !== el) el.requestPointerLock?.()?.catch?.(() => {});
+    };
+    const onUp = () => (dragging = false);
+    const onMove = (e: MouseEvent) => {
+      // qulflash paytidagi brauzer "sakrashlari" (juda katta bitta harakat) e’tiborga olinmaydi
+      if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
+      if (document.pointerLockElement === el || dragging) look(e.movementX, e.movementY);
+    };
+    const onLock = () => {
+      walkState.locked = document.pointerLockElement === el;
+      notifyWalk();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (MOVE_KEYS.has(e.code)) {
+        keys.current.add(e.code);
+        if (e.code.startsWith('Arrow')) e.preventDefault();
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => keys.current.delete(e.code);
+    const onBlur = () => keys.current.clear();
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      walkState.speed = THREE.MathUtils.clamp(walkState.speed * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 0.3, 6);
+      notifyWalk();
+    };
+    // ?debug rejimida testlar uchun: yurish holatini to‘g‘ridan-to‘g‘ri o‘rnatish
+    if (new URLSearchParams(window.location.search).has('debug'))
+      Object.assign(window, {
+        __walkDebug: (x: number, y: number, z: number, yaw: number, pitch: number) => {
+          pos.current.set(x, y, z);
+          vel.current.set(0, 0, 0);
+          view.current.yaw = yaw;
+          view.current.pitch = pitch;
+        },
+      });
+    el.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('mousemove', onMove);
+    document.addEventListener('pointerlockchange', onLock);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('mousemove', onMove);
+      document.removeEventListener('pointerlockchange', onLock);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      el.removeEventListener('wheel', onWheel);
+      if (document.pointerLockElement === el) document.exitPointerLock?.();
+      walkState.locked = false;
+      notifyWalk();
+      forcedOpenDoors.delete('door-3');
+      useStore.getState().setLayer('roofs', prevRoofs);
+      if (c && prev) {
+        c.minDistance = prev.min;
+        c.maxPolarAngle = prev.maxPolar;
+      }
+      camera.fov = prevFov;
+      camera.near = prevNear;
+      camera.updateProjectionMatrix();
+      // orbitga qaytganda nishon kameradan 12 m oldinda — tabiiy davom
+      if (c) {
+        const p = pos.current;
+        const v = view.current;
+        const dir = new THREE.Vector3(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch));
+        const lift = Math.max(0, 4 - p.y);
+        c.setLookAt(p.x - dir.x * 4, p.y + lift, p.z - dir.z * 4, p.x + dir.x * 12, p.y + dir.y * 12, p.z + dir.z * 12, true);
+      }
+    };
+  }, [controls, gl, camera, cfg]);
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    const k = keys.current;
+    const v = view.current;
+    const { f, r, want, look } = tmp;
+    f.set(-Math.sin(v.yaw), 0, -Math.cos(v.yaw));
+    r.set(Math.cos(v.yaw), 0, -Math.sin(v.yaw));
+    const fwd = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const side = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    const up = (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0);
+    const run = k.has('ShiftLeft') || k.has('ShiftRight');
+    const speed = (run ? cfg.run : cfg.speed) * walkState.speed;
+    want.set(0, 0, 0).addScaledVector(f, fwd).addScaledVector(r, side);
+    if (want.lengthSq() > 0) want.normalize().multiplyScalar(speed);
+    want.y = up * speed * 0.6;
+    // tezlanish/sekinlashish (inersiya)
+    vel.current.lerp(want, 1 - Math.exp(-dt * (want.lengthSq() > 0 ? 7 : 9)));
+    const p = pos.current;
+    p.addScaledVector(vel.current, dt);
+    const b = cfg.bounds;
+    p.x = THREE.MathUtils.clamp(p.x, b.x0, b.x1);
+    p.z = THREE.MathUtils.clamp(p.z, b.z0, b.z1);
+    p.y = THREE.MathUtils.clamp(p.y, 0.6, 120);
+    // yurganda yengil chayqalish (faqat yer sathida)
+    const hs = Math.hypot(vel.current.x, vel.current.z);
+    bob.current += dt * Math.min(hs, 8) * 1.9;
+    const bobAmp = p.y < cfg.eye + 0.5 ? Math.min(hs / 6, 1) * 0.035 : 0;
+    const eyeY = p.y + Math.sin(bob.current * 2) * bobAmp;
+    look.set(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch));
+    controls.current?.setLookAt(p.x, eyeY, p.z, p.x + look.x * 10, eyeY + look.y * 10, p.z + look.z * 10, false);
+  });
+  return null;
+}
+
+/** Ichki hududlar bo‘ylab avtomatik kamera sayri (sensorli ekranlar uchun) */
 function Walkthrough({ controls }: { controls: React.RefObject<CameraControlsImpl | null> }) {
   const setWalkthrough = useStore((s) => s.setWalkthrough);
   const cfg = cameraConfig.walkthrough;

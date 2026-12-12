@@ -16,6 +16,7 @@ export const cameraConfig: {
   presets: Record<Exclude<CameraPreset, 'top'>, { position: [number, number, number]; target: [number, number, number]; label: string }>;
   top: { center: [number, number, number]; extent: [number, number] };
   walkthrough: { points: [number, number, number][]; lookAhead: number; duration: number };
+  walk: { start: [number, number, number]; lookAt: [number, number, number]; eye: number; speed: number; run: number; fov: number; bounds: { x0: number; x1: number; z0: number; z1: number } };
 } = {
   fov: 40,
   presets: {
@@ -39,6 +40,19 @@ export const cameraConfig: {
     istek: { position: [IR.x0 - 22, 22, IR.z0 - 48], target: [IR.x0 + 38, 3, IR.z0 + 12], label: 'istek fabrikasi' },
   },
   top: { center: [65, 0, 38], extent: [250, 235] },
+  /**
+   * Erkin yurish (WASD + sichqoncha): boshlanish nuqtasi — darvozadan kirgandagi hovli,
+   * zavod old fasadiga qarab. Tezlik m/s; Shift — yugurish.
+   */
+  walk: {
+    start: [6, 1.7, -44],
+    lookAt: [0, 4, 0],
+    eye: 1.7,
+    speed: 5.5,
+    run: 14,
+    fov: 62,
+    bounds: { x0: -75, x1: 200, z0: -110, z1: 170 },
+  },
   walkthrough: {
     /** Ichki sayr marshruti: hovlidan 3-darvoza orqali xomashyo omboriga kirib, liniya bo‘ylab OTK zonasigacha */
     points: [

@@ -670,6 +670,42 @@ export function graniteTexture(polished = false) {
   });
 }
 
+/**
+ * Bulutlar qatlami: fBm shovqinidan yumshoq to‘p-to‘p (cumulus) bulutlar, chetlari tomon shaffoflashadi.
+ * Rangi (RGB) — yuqorisi oq, qalin joylari biroz kulrang (soyali tub), alfa — bulut zichligi.
+ */
+export function cloudTexture() {
+  return cached('clouds', () => {
+    const n = 1024;
+    const f = fbm(n, n, 160, 6, 777);
+    const c = makeCanvas(n, n);
+    const ctx = c.getContext('2d')!;
+    const img = ctx.createImageData(n, n);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const i = y * n + x;
+        const dx = x / n - 0.5;
+        const dy = y / n - 0.5;
+        const r = Math.sqrt(dx * dx + dy * dy) * 2;
+        const fade = Math.max(0, 1 - Math.pow(r, 3));
+        const v = f[i];
+        const t = Math.min(1, Math.max(0, (v - 0.5) / 0.22));
+        const a = t * t * (3 - 2 * t) * fade;
+        const shade = 255 - Math.min(1, Math.max(0, (v - 0.62) / 0.2)) * 45;
+        img.data[i * 4] = shade;
+        img.data[i * 4 + 1] = shade;
+        img.data[i * 4 + 2] = Math.min(255, shade + 6);
+        img.data[i * 4 + 3] = a * 235;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  });
+}
+
 /** Yozuvli taxta (bino nomlari) */
 export function signTexture(text: string, opts: { bg?: string; fg?: string; w?: number; h?: number; weight?: number } = {}) {
   return cached(`sign-${text}-${opts.bg}-${opts.fg}`, () => {

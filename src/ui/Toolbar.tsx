@@ -62,12 +62,9 @@ export function Toolbar() {
       <button
         className={`tool-btn ${walkthrough ? 'is-active' : ''}`}
         onClick={() => {
-          if (walkthrough) {
-            setWalkthrough(false);
-            requestCamera({ preset: 'interior' });
-          } else setWalkthrough(true);
+          setWalkthrough(!walkthrough);
         }}
-        title="Ichki hududlar bo‘ylab kamera sayri (W)"
+        title="Erkin yurish: WASD — yurish, sichqoncha — qarash, Shift — yugurish (W)"
       >
         {walkthrough ? <Icon.stop /> : <Icon.walk />}
         <span>{walkthrough ? 'To‘xtatish' : 'Sayr'}</span>

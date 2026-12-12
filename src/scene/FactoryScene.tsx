@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
-import { EffectComposer, N8AO, SMAA, ToneMapping, Bloom } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import { cameraConfig } from '../config/cameraConfig';
@@ -25,16 +25,30 @@ import { Restaurant } from './restaurant/Restaurant';
 
 const DPR = { high: [1, 2], medium: [1, 1.5], low: [0.75, 1.1] } as const;
 
-/** Postprotsessing: faqat "Yuqori" sifatda — ambient occlusion, antialiasing va tone mapping */
+/**
+ * Postprotsessing ("render" ko‘rinishi): ambient occlusion (burchak va tutashuvlardagi soya),
+ * yorug‘lik porlashi, kino tone mapping, yengil vinyetka va antialiasing.
+ * "Yuqori" va "O‘rta" sifatda yoqiladi ("O‘rta"da AO soddalashtirilgan); yurish rejimida AO radiusi
+ * odam ko‘zi masshtabiga moslanadi.
+ */
 function Effects() {
   const quality = useStore((s) => s.quality);
   const lighting = useStore((s) => s.lighting);
-  if (quality !== 'high') return null;
+  const walk = useStore((s) => s.walkthrough);
+  if (quality === 'low') return null;
+  const high = quality === 'high';
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
-      <N8AO aoRadius={2.2} intensity={2.4} distanceFalloff={1.2} halfRes quality="medium" />
-      <Bloom intensity={lighting === 'night' ? 0.9 : 0.15} luminanceThreshold={lighting === 'night' ? 0.6 : 0.95} mipmapBlur />
+      <N8AO
+        aoRadius={walk ? 1.1 : 2.2}
+        intensity={walk ? 2.2 : 2.6}
+        distanceFalloff={walk ? 0.5 : 1.2}
+        halfRes
+        quality={high ? 'medium' : 'low'}
+      />
+      <Bloom intensity={lighting === 'night' ? 0.9 : 0.2} luminanceThreshold={lighting === 'night' ? 0.6 : 0.92} luminanceSmoothing={0.2} mipmapBlur />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <Vignette offset={0.32} darkness={walk ? 0.42 : 0.3} />
       <SMAA />
     </EffectComposer>
   );
@@ -42,6 +56,7 @@ function Effects() {
 
 /** Butun 3D sahna */
 function SceneContent() {
+  const walk = useStore((s) => s.walkthrough);
   return (
     <>
       <Lighting />
@@ -61,13 +76,18 @@ function SceneContent() {
       <Suspense fallback={null}>
         <ExternalModels />
       </Suspense>
-      <Dimensions />
-      <ZoneLabels />
-      <FlowArrows />
-      <ScaleGrid />
-      <SelectionHighlight />
-      <SelectedTag />
-      <LabelDeclutter />
+      {/* yurish rejimida o‘lchamlar va yorliqlar yashiriladi — toza, realistik ko‘rinish */}
+      {!walk && (
+        <>
+          <Dimensions />
+          <ZoneLabels />
+          <FlowArrows />
+          <ScaleGrid />
+          <SelectionHighlight />
+          <SelectedTag />
+          <LabelDeclutter />
+        </>
+      )}
       <Effects />
     </>
   );
@@ -99,7 +119,9 @@ export function FactoryScene() {
         flipflops={2}
         onDecline={() => {
           const q = useStore.getState().quality;
+          // sekin qurilmalarda sifat bosqichma-bosqich pasayadi (oxirida effektlarsiz "Past")
           if (q === 'high') setQuality('medium');
+          else if (q === 'medium') setQuality('low');
         }}
       >
         <AdaptiveDpr pixelated={false} />

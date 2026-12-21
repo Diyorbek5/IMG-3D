@@ -160,6 +160,7 @@ export function SiteGround() {
   const lawnMat = useMemo(() => {
     const m = (getMaterials().grass as THREE.MeshStandardMaterial).clone();
     m.color = new THREE.Color('#8fb07b');
+    m.userData.isGrass = true;
     return m;
   }, []);
 

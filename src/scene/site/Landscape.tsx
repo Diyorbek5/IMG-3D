@@ -11,6 +11,8 @@ import { Built, Selectable } from '../common/Built';
 import { CAR_COLORS, carGeometries, carMaterials, carPaint } from '../../three/carGeometry';
 import { entranceStone } from '../../lib/siteLayout';
 import { EntranceStone } from './EntranceStone';
+import { GrassField } from './GrassField';
+import { barkMaterial, crownGeometry, cypressGeometry, leafMaterial, shrubGeometry, trunkGeometry } from '../../three/foliage';
 
 let seed = 7;
 const rnd = () => {
@@ -137,67 +139,90 @@ function jitter(g: THREE.BufferGeometry, k: number) {
 function InstancedTrees({ items }: { items: TreeInst[] }) {
   const mats = getMaterials();
   const trees = items.filter((t) => t.kind === 'tree');
+  const treesA = trees.filter((_, i) => i % 2 === 0);
+  const treesB = trees.filter((_, i) => i % 2 === 1);
   const cyp = items.filter((t) => t.kind === 'cypress');
   const shrubs = items.filter((t) => t.kind === 'shrub');
   const geos = useMemo(
     () => ({
-      crown: jitter(new THREE.IcosahedronGeometry(1, 3), 0.2),
-      trunk: new THREE.CylinderGeometry(0.12, 0.2, 1, 6),
+      // ichki to‘q yadro: barglar orasidan osmon "teshilib" ko‘rinmasin (zich toj)
+      core: jitter(new THREE.IcosahedronGeometry(1, 2), 0.18),
+      crownA: crownGeometry(0),
+      crownB: crownGeometry(1),
+      trunk: trunkGeometry(),
+      cypress: cypressGeometry(),
       cone: new THREE.ConeGeometry(1, 1, 8),
-      shrub: jitter(new THREE.IcosahedronGeometry(1, 2), 0.18),
+      shrub: shrubGeometry(),
     }),
     [],
   );
-  useEffect(() => () => Object.values(geos).forEach((g) => g.dispose()), [geos]);
-  const crown = useRef<THREE.InstancedMesh>(null);
-  const crown2 = useRef<THREE.InstancedMesh>(null);
-  const crown3 = useRef<THREE.InstancedMesh>(null);
+  const leaf = useMemo(() => leafMaterial(), []);
+  const bark = useMemo(() => barkMaterial(), []);
+  useEffect(
+    () => () => {
+      Object.values(geos).forEach((g) => g.dispose());
+      leaf.dispose();
+      bark.dispose();
+    },
+    [geos, leaf, bark],
+  );
+  const crownA = useRef<THREE.InstancedMesh>(null);
+  const crownB = useRef<THREE.InstancedMesh>(null);
+  const core = useRef<THREE.InstancedMesh>(null);
   const trunk = useRef<THREE.InstancedMesh>(null);
+  const cypress = useRef<THREE.InstancedMesh>(null);
   const cone = useRef<THREE.InstancedMesh>(null);
   const shrub = useRef<THREE.InstancedMesh>(null);
+  const shrubCore = useRef<THREE.InstancedMesh>(null);
 
   useLayoutEffect(() => {
     seed = 99;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const c = new THREE.Color();
-    const greens = ['#4d6a33', '#5a7537', '#43602e', '#66803f', '#506b31'];
+    const greens = ['#7a9c4c', '#86a656', '#6c9045', '#94ad5d', '#7b9a49', '#8aa24f'];
+    let ia = 0;
+    let ib = 0;
     trees.forEach((t, i) => {
       const h = 7 * t.s;
       q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0));
-      m.compose(new THREE.Vector3(t.x, h * 0.32, t.z), q, new THREE.Vector3(1.2 * t.s, h * 0.64, 1.2 * t.s));
+      m.compose(new THREE.Vector3(t.x, 0, t.z), q, new THREE.Vector3(1.6 * t.s, h, 1.6 * t.s));
       trunk.current?.setMatrixAt(i, m);
-      // toj: uch bo‘lakli, har bir daraxtda tasodifiy shakl (tabiiyroq siluet)
-      const sx = 0.9 + rnd() * 0.25;
-      const sz = 0.9 + rnd() * 0.25;
-      m.compose(new THREE.Vector3(t.x, h * 0.7, t.z), q, new THREE.Vector3(2.5 * t.s * sx, 2.2 * t.s, 2.5 * t.s * sz));
-      crown.current?.setMatrixAt(i, m);
-      const a1 = rnd() * Math.PI * 2;
-      m.compose(new THREE.Vector3(t.x + Math.cos(a1) * 0.9 * t.s, h * (0.86 + rnd() * 0.08), t.z + Math.sin(a1) * 0.9 * t.s), q, new THREE.Vector3(1.7 * t.s, 1.55 * t.s, 1.7 * t.s));
-      crown2.current?.setMatrixAt(i, m);
-      const a2 = a1 + Math.PI * (0.7 + rnd() * 0.6);
-      m.compose(new THREE.Vector3(t.x + Math.cos(a2) * 1.1 * t.s, h * (0.62 + rnd() * 0.06), t.z + Math.sin(a2) * 1.1 * t.s), q, new THREE.Vector3(1.55 * t.s, 1.35 * t.s, 1.55 * t.s));
-      crown3.current?.setMatrixAt(i, m);
-      c.set(greens[i % greens.length]).multiplyScalar(0.8 + rnd() * 0.3);
-      crown.current?.setColorAt(i, c);
-      crown3.current?.setColorAt(i, c.clone().multiplyScalar(0.9));
-      crown2.current?.setColorAt(i, c.multiplyScalar(1.1));
+      const sx = 0.88 + rnd() * 0.28;
+      const sz = 0.88 + rnd() * 0.28;
+      const sy = 0.92 + rnd() * 0.2;
+      m.compose(new THREE.Vector3(t.x, h * 0.72, t.z), q, new THREE.Vector3(2.7 * t.s * sx, 2.3 * t.s * sy, 2.7 * t.s * sz));
+      const target = i % 2 === 0 ? crownA : crownB;
+      const k = i % 2 === 0 ? ia++ : ib++;
+      target.current?.setMatrixAt(k, m);
+      c.set(greens[i % greens.length]).multiplyScalar(0.85 + rnd() * 0.25);
+      target.current?.setColorAt(k, c);
+      m.compose(new THREE.Vector3(t.x, h * 0.71, t.z), q, new THREE.Vector3(2.0 * t.s * sx, 1.65 * t.s * sy, 2.0 * t.s * sz));
+      core.current?.setMatrixAt(i, m);
+      core.current?.setColorAt(i, c.multiplyScalar(0.42));
     });
     cyp.forEach((t, i) => {
       const h = 7.5 * t.s;
-      m.compose(new THREE.Vector3(t.x, h / 2 + 0.3, t.z), q.identity(), new THREE.Vector3(0.95 * t.s, h, 0.95 * t.s));
+      q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0));
+      m.compose(new THREE.Vector3(t.x, h / 2 + 0.3, t.z), q, new THREE.Vector3(2.0 * t.s, h, 2.0 * t.s));
+      cypress.current?.setMatrixAt(i, m);
+      c.set('#5d7d43').multiplyScalar(0.85 + rnd() * 0.25);
+      cypress.current?.setColorAt(i, c);
+      m.compose(new THREE.Vector3(t.x, h / 2 + 0.2, t.z), q, new THREE.Vector3(0.72 * t.s, h * 0.97, 0.72 * t.s));
       cone.current?.setMatrixAt(i, m);
-      c.set('#34502a').multiplyScalar(0.85 + rnd() * 0.3);
-      cone.current?.setColorAt(i, c);
+      cone.current?.setColorAt(i, c.multiplyScalar(0.45));
     });
     shrubs.forEach((t, i) => {
       q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0));
-      m.compose(new THREE.Vector3(t.x, 0.45 * t.s, t.z), q, new THREE.Vector3(1.1 * t.s, 0.8 * t.s, 1.1 * t.s));
+      m.compose(new THREE.Vector3(t.x, 0.5 * t.s, t.z), q, new THREE.Vector3(1.15 * t.s, 0.85 * t.s, 1.15 * t.s));
       shrub.current?.setMatrixAt(i, m);
-      c.set(rnd() > 0.5 ? '#4b6b30' : '#5c7836').multiplyScalar(0.85 + rnd() * 0.3);
+      c.set(rnd() > 0.5 ? '#6f9446' : '#7f9e4e').multiplyScalar(0.85 + rnd() * 0.25);
       shrub.current?.setColorAt(i, c);
+      m.compose(new THREE.Vector3(t.x, 0.42 * t.s, t.z), q, new THREE.Vector3(0.85 * t.s, 0.55 * t.s, 0.85 * t.s));
+      shrubCore.current?.setMatrixAt(i, m);
+      shrubCore.current?.setColorAt(i, c.multiplyScalar(0.45));
     });
-    for (const r of [crown, crown2, crown3, trunk, cone, shrub]) {
+    for (const r of [crownA, crownB, core, trunk, cypress, cone, shrub, shrubCore]) {
       if (!r.current) continue;
       r.current.instanceMatrix.needsUpdate = true;
       if (r.current.instanceColor) r.current.instanceColor.needsUpdate = true;
@@ -207,12 +232,14 @@ function InstancedTrees({ items }: { items: TreeInst[] }) {
 
   return (
     <group name="Trees">
-      <instancedMesh ref={trunk} args={[geos.trunk, mats.treeTrunk, trees.length]} castShadow />
-      <instancedMesh ref={crown} args={[geos.crown, mats.treeCrown, trees.length]} castShadow receiveShadow />
-      <instancedMesh ref={crown2} args={[geos.crown, mats.treeCrown, trees.length]} castShadow receiveShadow />
-      <instancedMesh ref={crown3} args={[geos.crown, mats.treeCrown, trees.length]} castShadow receiveShadow />
-      <instancedMesh ref={cone} args={[geos.cone, mats.cypress, cyp.length]} castShadow receiveShadow />
-      <instancedMesh ref={shrub} args={[geos.shrub, mats.shrub, shrubs.length]} castShadow receiveShadow />
+      <instancedMesh ref={trunk} args={[geos.trunk, bark, trees.length]} castShadow receiveShadow />
+      <instancedMesh ref={core} args={[geos.core, mats.treeCrown, trees.length]} receiveShadow />
+      <instancedMesh ref={crownA} args={[geos.crownA, leaf, treesA.length]} castShadow receiveShadow />
+      <instancedMesh ref={crownB} args={[geos.crownB, leaf, treesB.length]} castShadow receiveShadow />
+      <instancedMesh ref={cone} args={[geos.cone, mats.cypress, cyp.length]} receiveShadow />
+      <instancedMesh ref={cypress} args={[geos.cypress, leaf, cyp.length]} castShadow receiveShadow />
+      <instancedMesh ref={shrubCore} args={[geos.core, mats.shrub, shrubs.length]} receiveShadow />
+      <instancedMesh ref={shrub} args={[geos.shrub, leaf, shrubs.length]} castShadow receiveShadow />
     </group>
   );
 }
@@ -463,6 +490,7 @@ export function Landscape() {
       {visible && <InstancedTrees items={items} />}
       <SiteFurniture />
       <EntranceStone />
+      <GrassField />
       <ParkedCars />
     </group>
   );

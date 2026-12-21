@@ -266,7 +266,7 @@ export function trunkGeometry() {
     br.translate(0, y0, 0);
     parts.push(br);
   }
-  const g = mergeGeometries(parts.map((p) => p.toNonIndexed()));
+  const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
   g.computeVertexNormals();
   return g;
 }

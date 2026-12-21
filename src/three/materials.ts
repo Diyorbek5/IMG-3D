@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { weather } from './weathering';
 import type { MatKey } from './GeoBuilder';
 import {
   asphaltColor,
@@ -107,11 +108,11 @@ export function getMaterials(): Lib {
   const cladN = claddingNormal();
   const cladC = claddingColor();
   lib = {
-    cladding: withMaps(std({ color: '#7d7b76', metalness: 0.55, roughness: 0.42 }), cladC, cladN, 0.9),
-    claddingDark: withMaps(std({ color: '#3b3d40', metalness: 0.6, roughness: 0.4 }), cladC, cladN, 0.9),
-    claddingLight: withMaps(std({ color: '#b3b4b2', metalness: 0.55, roughness: 0.42 }), cladC, cladN, 0.9),
-    roof: withMaps(std({ color: '#a2a5a7', metalness: 0.6, roughness: 0.48 }), cladC, roofNormal(), 0.8),
-    concrete: withMaps(std({ color: '#ffffff', roughness: 0.92 }), concreteColor(), concreteNormal(), 0.6),
+    cladding: weather(withMaps(std({ color: '#7d7b76', metalness: 0.55, roughness: 0.42 }), cladC, cladN, 0.9), { tone: 0.55, streak: 0.32, splash: 0.4 }),
+    claddingDark: weather(withMaps(std({ color: '#3b3d40', metalness: 0.6, roughness: 0.4 }), cladC, cladN, 0.9), { tone: 0.5, streak: 0.18, splash: 0.25, dirt: '#c9bba5' }),
+    claddingLight: weather(withMaps(std({ color: '#b3b4b2', metalness: 0.55, roughness: 0.42 }), cladC, cladN, 0.9), { tone: 0.55, streak: 0.36, splash: 0.45 }),
+    roof: weather(withMaps(std({ color: '#a2a5a7', metalness: 0.6, roughness: 0.48 }), cladC, roofNormal(), 0.8), { tone: 0.6, streak: 0.2, splash: 0.2, roof: 0.38, dirt: '#857a6a' }),
+    concrete: weather(withMaps(std({ color: '#ffffff', roughness: 0.92 }), concreteColor(), concreteNormal(), 0.6), { tone: 0.45, streak: 0.22, splash: 0.35, roof: 0.15 }),
     concreteDark: withMaps(std({ color: '#9b978f', roughness: 0.95 }), undefined, concreteNormal(), 0.6),
     aluminium: std({ color: '#c3c7cb', metalness: 1, roughness: 0.3 }),
     aluDark: std({ color: '#2a2d31', metalness: 0.75, roughness: 0.38 }),
@@ -157,10 +158,10 @@ export function getMaterials(): Lib {
     stoneGrey: withMaps(std({ color: '#8d8984', roughness: 0.78 }), concreteColor(), concreteNormal(), 0.3),
     fabricLight: std({ color: '#d8d2c8', roughness: 0.96 }),
     // restoran: shtukaturka, tosh pol, terrakota tom, temir panjara, mis fonuslar, milliy matolar
-    stucco: withMaps(std({ color: '#f3e4c6', roughness: 0.92 }), stuccoColor(), concreteNormal(), 0.35),
+    stucco: weather(withMaps(std({ color: '#f3e4c6', roughness: 0.92 }), stuccoColor(), concreteNormal(), 0.35), { tone: 0.5, streak: 0.26, streakFreq: 0.9, splash: 0.45, dirt: '#9a8a70' }),
     stuccoInt: withMaps(std({ color: '#efd8b2', roughness: 0.93, emissive: '#ffb566', emissiveIntensity: 0 }), stuccoColor()),
     stoneWarm: withMaps(std({ color: '#ffffff', roughness: 0.38, envMapIntensity: 0.8 }), stoneWarmColor()),
-    roofTerracotta: withMaps(std({ color: '#8d5644', metalness: 0.45, roughness: 0.5 }), undefined, roofNormal(), 0.8),
+    roofTerracotta: weather(withMaps(std({ color: '#8d5644', metalness: 0.45, roughness: 0.5 }), undefined, roofNormal(), 0.8), { tone: 0.7, streak: 0.15, splash: 0, roof: 0.3, dirt: '#6f6458' }),
     iron: std({ color: '#1d1b1a', metalness: 0.6, roughness: 0.45 }),
     brass: std({ color: '#b08a45', metalness: 0.9, roughness: 0.32 }),
     lanternGlass: std({ color: '#f3c27a', emissive: '#ffad4d', emissiveIntensity: 0.5, roughness: 0.45 }),

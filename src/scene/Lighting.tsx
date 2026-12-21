@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, Sky, Stars } from '@react-three/drei';
+import { Environment, Lightformer, Stars } from '@react-three/drei';
 import { applyLightingMode, setGlassMode, type LightingMode } from '../three/materials';
 import { cloudTexture } from '../three/textures';
 import { useStore, type Quality } from '../state/store';
@@ -185,6 +185,68 @@ void main() {
   );
 }
 
+/**
+ * Atrof-muhit xaritasi (shisha, metall aksi) uchun osmon: ko‘rinadigan osmon bilan bir xil ranglar,
+ * ufqda uzoq daraxtlar chizig‘i va pastda yer. Shu tufayli shisha fasadlarda ko‘k osmon,
+ * oq ufq va qorong‘iroq yer aks etadi (Preetham osmonidagi kulrang-oq aks o‘rniga).
+ */
+function EnvSky({ top, horizon, ground, sunDir, sunColor, gain }: { top: string; horizon: string; ground: string; sunDir: THREE.Vector3; sunColor: string; gain: number }) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: {
+          top: { value: new THREE.Color() },
+          horizon: { value: new THREE.Color() },
+          ground: { value: new THREE.Color() },
+          sunDir: { value: new THREE.Vector3() },
+          sunColor: { value: new THREE.Color() },
+          gain: { value: 1 },
+        },
+        vertexShader: `varying vec3 vDir;
+void main() {
+  vDir = normalize(position);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+        fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 ground; uniform vec3 sunDir; uniform vec3 sunColor; uniform float gain;
+varying vec3 vDir;
+float h1(float x) { return fract(sin(x * 91.3) * 43758.5453); }
+float n1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
+void main() {
+  vec3 d = normalize(vDir);
+  float h = d.y;
+  // diffuz yoritish juda ko‘k bo‘lib ketmasligi uchun zenit rangi biroz ufq rangiga yaqinlashtirilgan
+  vec3 col = mix(horizon, mix(top, horizon, 0.3), pow(clamp(h, 0.0, 1.0), 0.42));
+  float az = atan(d.z, d.x);
+  // uzoq daraxtlar / binolar chizig‘i ufqda
+  float tree = 0.012 + n1(az * 18.0) * 0.022 + n1(az * 61.0) * 0.01;
+  vec3 treeCol = mix(ground, horizon, 0.35) * vec3(0.8, 0.9, 0.78);
+  col = mix(col, treeCol, smoothstep(tree + 0.004, tree - 0.004, h) * step(-0.02, h));
+  // yer: ufqdan uzoqlashgan sari qorong‘iroq
+  col = mix(col, mix(horizon * 0.75, ground, smoothstep(-0.02, -0.25, h)), smoothstep(-0.005, -0.03, h));
+  float s = max(dot(d, normalize(sunDir)), 0.0);
+  col += sunColor * (pow(s, 8.0) * 0.25 + pow(s, 64.0) * 0.6 + pow(s, 900.0) * 8.0);
+  gl_FragColor = vec4(col * gain, 1.0);
+}`,
+      }),
+    [],
+  );
+  useEffect(() => () => mat.dispose(), [mat]);
+  mat.uniforms.top.value.set(top);
+  mat.uniforms.horizon.value.set(horizon);
+  mat.uniforms.ground.value.set(ground);
+  mat.uniforms.sunDir.value.copy(sunDir);
+  mat.uniforms.sunColor.value.set(sunColor);
+  mat.uniforms.gain.value = gain;
+  return (
+    <mesh material={mat} renderOrder={-2}>
+      <sphereGeometry args={[400, 64, 32]} />
+    </mesh>
+  );
+}
+
 /** Baland bulutlar qatlami (≈ 420 m): sekin suzadi, rangi yorug‘lik rejimiga mos; tumandan ta’sirlanmaydi */
 function CloudLayer({ mode }: { mode: LightingMode }) {
   const mat = useMemo(() => {
@@ -217,11 +279,6 @@ export function Lighting() {
   const { gl, scene } = useThree();
   const sun = useRef<THREE.DirectionalLight>(null);
   const sunDir = useMemo(() => new THREE.Vector3(...p.sun).normalize(), [p.sun]);
-  const skySunPos = useMemo<[number, number, number]>(() => {
-    // tun rejimida osmon qorong‘i bo‘lishi uchun quyosh ufq ostida
-    if (mode === 'night') return [0.2, -0.25, 0.5];
-    return [sunDir.x, sunDir.y, sunDir.z];
-  }, [mode, sunDir]);
 
   useEffect(() => {
     applyLightingMode(mode);
@@ -296,7 +353,7 @@ export function Lighting() {
         shadow-radius={quality === 'low' ? 1 : 2.5}
       />
       <Environment key={mode} resolution={256} frames={1} environmentIntensity={p.envIntensity}>
-        <Sky distance={4000} sunPosition={skySunPos} turbidity={p.turbidity} rayleigh={p.rayleigh} mieCoefficient={p.mie} mieDirectionalG={0.85} />
+        <EnvSky top={p.skyTop} horizon={p.skyHorizon} ground={p.hemiGround} sunDir={sunDir} sunColor={mode === 'night' ? '#000000' : p.sunColor} gain={mode === 'night' ? 1 : 1.8} />
         {/* yer yuzasidan qaytgan yorug‘lik */}
         <Lightformer form="rect" intensity={mode === 'night' ? 0.05 : 0.6} color={mode === 'sunset' ? '#8a6a50' : '#8d8a7c'} position={[0, -40, 0]} rotation-x={Math.PI / 2} scale={[400, 400, 1]} />
         <Lightformer form="rect" intensity={mode === 'night' ? 0.4 : 1.4} color="#ffffff" position={[0, 60, -90]} scale={[120, 30, 1]} />
